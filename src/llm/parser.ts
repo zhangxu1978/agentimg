@@ -145,6 +145,20 @@ export function parseAgentDecision(content: string): AgentDecision {
 export function validateDecision(decision: AgentDecision, referenceImageUrls?: string[]): void {
   const { tool, parameters } = decision;
 
+  // 如果用户上传了参考图，必须在决策中使用
+  if (referenceImageUrls && referenceImageUrls.length > 0) {
+    // 检查是否使用了不支持图生图的模型
+    if (tool === 'sensenova_u1_fast') {
+      throw new Error('sensenova_u1_fast 不支持图生图或多图合成，请选择其他模型');
+    }
+
+    // 检查是否是支持图生图的模型但没有使用参考图参数
+    if ((tool === 'agnes_image_2_0_flash' || tool === 'agnes_image_2_1_flash') && 
+        !parameters.referenceImageUrl && !parameters.referenceImageUrls) {
+      throw new Error('用户上传了参考图，但决策中没有包含参考图参数，请在参数中添加 referenceImageUrl 或 referenceImageUrls');
+    }
+  }
+
   // 检查工具是否需要参考图
   if (tool === 'agnes_image_2_0_flash' || tool === 'agnes_image_2_1_flash') {
     // 如果参数中有 referenceImageUrl 或 referenceImageUrls，检查是否有对应的参考图

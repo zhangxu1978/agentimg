@@ -46,24 +46,24 @@ class AgnesImage20FlashTool implements ImageModelTool {
         response_format: 'url',
       };
     }
-    // 图生图模式：传入单个 image
+    // 图生图模式：根据文档，image 应该放在 extra_body 中
     else if (hasSingleImage && !hasMultipleImages) {
-      requestBody.image = [referenceImageUrl];
       requestBody.extra_body = {
+        image: [referenceImageUrl],
         response_format: 'url',
       };
     }
-    // 多图合成模式：传入多个 image
+    // 多图合成模式：根据文档，image 应该放在 extra_body 中
     else if (hasMultipleImages) {
-      requestBody.image = referenceImageUrls;
       requestBody.extra_body = {
+        image: referenceImageUrls,
         response_format: 'url',
       };
     }
     // 如果同时有单个和多个，优先使用多个
     else if (hasSingleImage && hasMultipleImages) {
-      requestBody.image = referenceImageUrls;
       requestBody.extra_body = {
+        image: referenceImageUrls,
         response_format: 'url',
       };
     }

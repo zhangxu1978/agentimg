@@ -44,10 +44,10 @@ class AgnesImage21FlashTool implements ImageModelTool {
         response_format: 'url',
       };
     }
-    // 图生图模式
+    // 图生图模式：根据文档，image 应该放在 extra_body 中
     else {
-      requestBody.image = [referenceImageUrl];
       requestBody.extra_body = {
+        image: [referenceImageUrl],
         response_format: 'url',
       };
     }

@@ -39,8 +39,8 @@ export class LLMAgent {
     // 调试日志：Agent 创建
     if (DEBUG_MODE) {
       console.log('=== LLMAgent 创建成功 ===');
-      console.log('配置信息:', JSON.stringify(config, null, 2));
-      console.log('系统提示词长度:', SYSTEM_PROMPT.length);
+    //  console.log('配置信息:', JSON.stringify(config, null, 2));
+     // console.log('系统提示词长度:', SYSTEM_PROMPT.length);
     }
   }
 
@@ -130,17 +130,30 @@ export class LLMAgent {
             throw new Error(`指定的模型 "${forcedModelId}" 不存在`);
           }
           
+          // 构建参数，包含参考图
+          const parameters: Record<string, unknown> = {
+            prompt: userInput,
+          };
+          
+          // 如果有参考图，添加到参数中
+          if (referenceImageUrls && referenceImageUrls.length > 0) {
+            if (referenceImageUrls.length === 1) {
+              parameters.referenceImageUrl = referenceImageUrls[0];
+            } else {
+              parameters.referenceImageUrls = referenceImageUrls;
+            }
+          }
+          
           decision = {
             tool: forcedModelId,
             reason: '用户指定模型',
-            parameters: {
-              prompt: userInput,
-            },
+            parameters,
           };
           
           // 调试日志
           if (DEBUG_MODE) {
             console.log(`\n使用指定模型: ${forcedModelId}`);
+            console.log(`参考图:`, referenceImageUrls);
           }
         } else {
           // 调用 LLM，获取决策
