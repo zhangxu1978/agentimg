@@ -104,7 +104,7 @@ modelRegistry.register(senseNovaU1FastTool);
 
 
 /** 默认选中的模型 */
-const DEFAULT_MODEL_ID = 'agnes-image-21-flash';
+const DEFAULT_MODEL_ID = 'agnes-image-2.1-flash';
 
 /** 默认主题 */
 const DEFAULT_THEME: ThemeType = 'light';
