@@ -7,9 +7,15 @@
 import type { LLMConfig } from '../config/llm';
 import { callLLM, type LLMMessage } from './client';
 import { SYSTEM_PROMPT, buildUserMessage } from './prompts';
-import { parseAgentDecision, validateDecision, type AgentDecision } from './parser';
+import { parseAgentDecision, validateDecision, isFinishDecision, type AgentDecision } from './parser';
 import { modelRegistry } from '../models/registry';
-import type { GenerateParams, GenerateResult } from '../types';
+import type { GenerateParams, GenerateResult, MultiRoundResult } from '../types';
+
+/** 最大循环调用次数 */
+export const MAX_ITERATIONS = 10;
+
+/** 是否启用调试模式 */
+export const DEBUG_MODE = true;
 
 /**
  * LLM Agent 类
@@ -29,10 +35,17 @@ export class LLMAgent {
         content: SYSTEM_PROMPT,
       },
     ];
+    
+    // 调试日志：Agent 创建
+    if (DEBUG_MODE) {
+      console.log('=== LLMAgent 创建成功 ===');
+      console.log('配置信息:', JSON.stringify(config, null, 2));
+      console.log('系统提示词长度:', SYSTEM_PROMPT.length);
+    }
   }
 
   /**
-   * 处理用户输入
+   * 处理用户输入（单轮调用）
    *
    * @param userInput 用户输入
    * @param referenceImageUrls 参考图 URL（可选）
@@ -63,10 +76,127 @@ export class LLMAgent {
       content: llmResponse,
     });
 
+    // 如果是结束决策，不执行工具
+    if (isFinishDecision(decision)) {
+      return { decision };
+    }
+
     // 调用对应的工具
     const result = await this.executeTool(decision);
 
     return { decision, result };
+  }
+
+  /**
+   * 处理用户输入（多轮调用）
+   *
+   * @param userInput 用户输入
+   * @param referenceImageUrls 参考图 URL（可选）
+   * @param onIteration 每轮执行后的回调函数
+   * @returns 多轮执行结果
+   */
+  async handleUserInputMultiRound(
+    userInput: string,
+    referenceImageUrls?: string[],
+    onIteration?: (decision: AgentDecision, iteration: number, result?: GenerateResult) => void
+  ): Promise<MultiRoundResult> {
+    const results: GenerateResult[] = [];
+    let iteration = 0;
+
+    // 构建初始用户消息
+    const userMessage = buildUserMessage(userInput, referenceImageUrls);
+    this.conversationHistory.push(userMessage);
+
+    while (iteration < MAX_ITERATIONS) {
+      iteration++;
+
+      try {
+        // 调试日志：输出当前对话历史
+        if (DEBUG_MODE) {
+          console.log(`\n=== 第 ${iteration} 轮调用 ===`);
+          console.log(`对话历史长度: ${this.conversationHistory.length}`);
+          console.log(`最后一条消息:`, JSON.stringify(this.conversationHistory[this.conversationHistory.length - 1], null, 2));
+        }
+
+        // 调用 LLM，获取决策
+        const llmResponse = await callLLM(this.config, this.conversationHistory);
+
+        // 调试日志：输出 LLM 返回内容
+        if (DEBUG_MODE) {
+          console.log(`\nLLM 返回内容:`);
+          console.log(llmResponse);
+        }
+
+        // 解析决策
+        const decision = parseAgentDecision(llmResponse);
+
+        // 调试日志：输出解析结果
+        if (DEBUG_MODE) {
+          console.log(`\n解析后的决策:`);
+          console.log(JSON.stringify(decision, null, 2));
+          console.log(`是否为结束决策: ${isFinishDecision(decision)}`);
+        }
+
+        // 添加 LLM 响应到对话历史
+        this.conversationHistory.push({
+          role: 'assistant',
+          content: llmResponse,
+        });
+
+        // 检查是否为结束决策
+        if (isFinishDecision(decision)) {
+          // 调用回调
+          onIteration?.(decision, iteration);
+          break;
+        }
+
+        // 验证决策
+        validateDecision(decision, referenceImageUrls);
+
+        // 执行工具
+        const result = await this.executeTool(decision);
+        results.push(result);
+
+        // 将工具执行结果添加到对话历史，让 LLM 知道执行情况
+        const toolResultMessage: LLMMessage = {
+          role: 'user',
+          content: `工具执行结果：使用 ${result.model} 成功生成图像，URL: ${result.url}`,
+        };
+        
+        // 调试日志：输出将要发送给 LLM 的工具执行结果
+        if (DEBUG_MODE) {
+          console.log(`\n准备发送给 LLM 的工具执行结果:`);
+          console.log(JSON.stringify(toolResultMessage, null, 2));
+        }
+        
+        this.conversationHistory.push(toolResultMessage);
+
+        // 调用回调
+        onIteration?.(decision, iteration, result);
+
+      } catch (error) {
+        console.error(`第 ${iteration} 轮执行失败:`, error);
+        return {
+          results,
+          status: 'error',
+          message: error instanceof Error ? error.message : '未知错误',
+        };
+      }
+    }
+
+    if (iteration >= MAX_ITERATIONS) {
+      return {
+        results,
+        status: 'finished',
+        message: `已达到最大调用次数 ${MAX_ITERATIONS}`,
+      };
+    }
+
+    return {
+      results,
+      status: 'finished',
+      message: '任务完成',
+    };
   }
 
   /**
@@ -89,7 +219,7 @@ export class LLMAgent {
 
     // 构建生成参数
     const generateParams: GenerateParams = {
-      prompt: parameters.prompt,
+      prompt: parameters.prompt!,
     };
 
     // 添加尺寸（如果有）

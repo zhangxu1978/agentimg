@@ -13,7 +13,7 @@ export interface AgentDecision {
   /** 工具参数 */
   parameters: {
     /** 图像描述 */
-    prompt: string;
+    prompt?: string;
     /** 图像尺寸（可选） */
     size?: string;
     /** 参考图 URL（图生图时需要） */
@@ -21,6 +21,11 @@ export interface AgentDecision {
     /** 多个参考图 URL（多图合成时需要） */
     referenceImageUrls?: string[];
   };
+}
+
+/** 判断是否为结束决策 */
+export function isFinishDecision(decision: AgentDecision): boolean {
+  return decision.tool === 'finish';
 }
 
 /**
@@ -75,6 +80,12 @@ export function parseAgentDecision(content: string): AgentDecision {
       console.error('解析结果：', decision);
       throw new Error(`决策缺少 tool 字段。解析结果：${JSON.stringify(decision)}`);
     }
+
+    // 如果是结束决策，直接返回
+    if (decision.tool === 'finish') {
+      return decision;
+    }
+
     if (!decision.parameters || !decision.parameters.prompt) {
       console.error('LLM 返回内容：', content);
       console.error('解析结果：', decision);
@@ -82,7 +93,7 @@ export function parseAgentDecision(content: string): AgentDecision {
     }
 
     // 验证工具名称
-    const validTools = ['agnes_image_2_0_flash', 'agnes_image_2_1_flash', 'sensenova_u1_fast'];
+    const validTools = ['agnes_image_2_0_flash', 'agnes_image_2_1_flash', 'sensenova_u1_fast', 'finish'];
     if (!validTools.includes(decision.tool)) {
       // 尝试模糊匹配
       const toolMapping: Record<string, string> = {

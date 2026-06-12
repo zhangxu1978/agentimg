@@ -75,7 +75,17 @@ export interface ChatMessage {
 }
 
 /** Agent 解析出的意图类型 */
-export type AgentIntentType = 'generate' | 'regenerate' | 'switch_model' | 'img2img' | 'multi-compose' | 'unknown';
+export type AgentIntentType = 'generate' | 'regenerate' | 'switch_model' | 'img2img' | 'multi-compose' | 'finish' | 'unknown';
+
+/** 工具执行结果状态 */
+export type ExecutionStatus = 'running' | 'finished' | 'error';
+
+/** 多轮执行结果 */
+export interface MultiRoundResult {
+  results: GenerateResult[];
+  status: ExecutionStatus;
+  message?: string;
+}
 
 /** Agent 解析出的意图 */
 export interface AgentIntent {

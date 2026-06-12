@@ -7,14 +7,19 @@ import {
   CircularProgress,
   Chip,
   Tooltip,
+  Switch,
+  FormControlLabel,
 } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import RepeatIcon from '@mui/icons-material/Repeat';
 import { useChatStore } from '../store/chatStore';
-import { createLLMAgent } from '../llm/agent';
+import { createLLMAgent, MAX_ITERATIONS } from '../llm/agent';
+import { isFinishDecision, type AgentDecision } from '../llm/parser';
 import { ReferenceImageInput } from './ReferenceImageInput';
 import { SettingsPanel } from './SettingsPanel';
+import type { GenerateResult } from '../types';
 
 /** 聊天面板组件 */
 export function ChatPanel(): React.ReactElement {
@@ -30,6 +35,7 @@ export function ChatPanel(): React.ReactElement {
     themeConfig,
   } = useChatStore();
   const [inputValue, setInputValue] = useState('');
+  const [enableMultiRound, setEnableMultiRound] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -82,34 +88,124 @@ export function ChatPanel(): React.ReactElement {
     try {
       // 创建 LLM Agent
       const agent = createLLMAgent(llmConfig);
+      
+      console.log('=== ChatPanel 调试信息 ===');
+      console.log('enableMultiRound:', enableMultiRound);
+      console.log('llmConfig:', JSON.stringify(llmConfig));
 
-      // 调用 Agent
-      const { decision, result } = await agent.handleUserInput(trimmed, currentReferenceUrls);
-
-      // 移除加载消息
-      useChatStore.getState().removeMessage(loadingId);
-
-      // 添加决策消息
-      useChatStore.getState().addMessage({
-        id: `decision_${Date.now()}`,
-        type: 'agent-decision',
-        content: `🤖 Agent 选择使用 **${decision.tool}** 工具\n\n📋 选择原因：${decision.reason}`,
-        timestamp: Date.now(),
-        decision: decision,
-      });
-
-      // 添加图片消息
-      if (result) {
+      if (enableMultiRound) {
+        console.log('=== 进入多轮调用模式 ===');
+        // 多轮调用模式
+        useChatStore.getState().removeMessage(loadingId);
         useChatStore.getState().addMessage({
-          id: `image_${Date.now()}`,
-          type: 'agent-image',
-          content: `✅ 图片生成成功！`,
+          id: `multi_round_start_${Date.now()}`,
+          type: 'agent-text',
+          content: `🔄 已启用多轮调用模式，最大调用次数：${MAX_ITERATIONS}`,
           timestamp: Date.now(),
-          modelId: result.model,
-          prompt: decision.parameters.prompt,
-          size: decision.parameters.size,
-          imageUrl: result.url,
         });
+
+        // 多轮回调函数
+        const onIteration = (decision: AgentDecision, iteration: number, result?: GenerateResult) => {
+          if (isFinishDecision(decision)) {
+            // 结束决策
+            useChatStore.getState().addMessage({
+              id: `finish_${Date.now()}`,
+              type: 'agent-text',
+              content: `🎉 ${decision.reason}`,
+              timestamp: Date.now(),
+            });
+          } else {
+            // 添加决策消息
+            useChatStore.getState().addMessage({
+              id: `decision_${Date.now()}`,
+              type: 'agent-decision',
+              content: `🤖 第 ${iteration} 轮 - Agent 选择使用 **${decision.tool}** 工具\n\n📋 选择原因：${decision.reason}`,
+              timestamp: Date.now(),
+              decision: {
+                tool: decision.tool,
+                reason: decision.reason,
+                parameters: {
+                  prompt: decision.parameters.prompt || '',
+                  size: decision.parameters.size,
+                  referenceImageUrl: decision.parameters.referenceImageUrl,
+                  referenceImageUrls: decision.parameters.referenceImageUrls,
+                },
+              },
+            });
+
+            // 添加图片消息
+            if (result) {
+              useChatStore.getState().addMessage({
+                id: `image_${Date.now()}`,
+                type: 'agent-image',
+                content: `✅ 第 ${iteration} 轮图片生成成功！`,
+                timestamp: Date.now(),
+                modelId: result.model,
+                prompt: decision.parameters.prompt || '',
+                size: decision.parameters.size,
+                imageUrl: result.url,
+              });
+            }
+          }
+        };
+
+        // 调用多轮方法
+        const multiResult = await agent.handleUserInputMultiRound(trimmed, currentReferenceUrls, onIteration);
+
+        if (multiResult.status === 'error') {
+          useChatStore.getState().addMessage({
+            id: `error_${Date.now()}`,
+            type: 'agent-error',
+            content: `❌ 多轮调用失败：${multiResult.message}`,
+            timestamp: Date.now(),
+          });
+        } else if (multiResult.message) {
+          useChatStore.getState().addMessage({
+            id: `info_${Date.now()}`,
+            type: 'agent-text',
+            content: `ℹ️ ${multiResult.message}`,
+            timestamp: Date.now(),
+          });
+        }
+      } else {
+        // 单轮调用模式
+        // 调用 Agent
+        const { decision, result } = await agent.handleUserInput(trimmed, currentReferenceUrls);
+
+        // 移除加载消息
+        useChatStore.getState().removeMessage(loadingId);
+
+        // 添加决策消息
+        useChatStore.getState().addMessage({
+          id: `decision_${Date.now()}`,
+          type: 'agent-decision',
+          content: `🤖 Agent 选择使用 **${decision.tool}** 工具\n\n📋 选择原因：${decision.reason}`,
+          timestamp: Date.now(),
+          decision: {
+            tool: decision.tool,
+            reason: decision.reason,
+            parameters: {
+              prompt: decision.parameters.prompt || '',
+              size: decision.parameters.size,
+              referenceImageUrl: decision.parameters.referenceImageUrl,
+              referenceImageUrls: decision.parameters.referenceImageUrls,
+            },
+          },
+        });
+
+        // 添加图片消息
+        if (result) {
+          useChatStore.getState().addMessage({
+            id: `image_${Date.now()}`,
+            type: 'agent-image',
+            content: `✅ 图片生成成功！`,
+            timestamp: Date.now(),
+            modelId: result.model,
+            prompt: decision.parameters.prompt || '',
+            size: decision.parameters.size,
+            imageUrl: result.url,
+          });
+        }
       }
     } catch (error) {
       // 移除加载消息
@@ -126,7 +222,7 @@ export function ChatPanel(): React.ReactElement {
     } finally {
       setIsGenerating(false);
     }
-  }, [inputValue, isGenerating, llmConfig, referenceImageUrls, currentReferenceImageUrl, clearReferenceImages, setIsGenerating]);
+  }, [inputValue, isGenerating, llmConfig, referenceImageUrls, currentReferenceImageUrl, clearReferenceImages, setIsGenerating, enableMultiRound]);
 
   // 清空消息
   const handleClear = useCallback(() => {
@@ -177,11 +273,40 @@ export function ChatPanel(): React.ReactElement {
             }}
           />
         </Box>
-        <Tooltip title="清空对话">
-          <IconButton onClick={handleClear} sx={{ color: themeConfig.textSecondary, '&:hover': { color: themeConfig.textPrimary } }}>
-            <DeleteOutlineIcon />
-          </IconButton>
-        </Tooltip>
+        <Box className="flex items-center gap-3">
+          {/* 多轮调用开关 */}
+          <Tooltip title={enableMultiRound ? '当前：多轮调用模式' : '当前：单轮调用模式'}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Typography variant="caption" sx={{ color: themeConfig.textSecondary, fontSize: '0.75rem', fontWeight: 500 }}>
+                多轮
+              </Typography>
+              <Switch
+                checked={enableMultiRound}
+                onChange={(e) => setEnableMultiRound(e.target.checked)}
+                size="small"
+                disabled={isGenerating}
+                sx={{
+                  '& .MuiSwitch-track': {
+                    bgcolor: enableMultiRound ? `${themeConfig.accentColor}40` : `${themeConfig.textSecondary}30`,
+                  },
+                  '& .MuiSwitch-thumb': {
+                    bgcolor: enableMultiRound ? themeConfig.accentColor : themeConfig.textSecondary,
+                    width: 14,
+                    height: 14,
+                  },
+                  '& .MuiSwitch-switchBase.Mui-checked': {
+                    color: themeConfig.accentColor,
+                  },
+                }}
+              />
+            </Box>
+          </Tooltip>
+          <Tooltip title="清空对话">
+            <IconButton onClick={handleClear} sx={{ color: themeConfig.textSecondary, '&:hover': { color: themeConfig.textPrimary } }}>
+              <DeleteOutlineIcon />
+            </IconButton>
+          </Tooltip>
+        </Box>
       </Box>
 
       {/* 设置面板 */}
