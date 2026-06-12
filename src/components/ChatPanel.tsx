@@ -15,6 +15,7 @@ import SendIcon from '@mui/icons-material/Send';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import RepeatIcon from '@mui/icons-material/Repeat';
+import MenuIcon from '@mui/icons-material/Menu';
 import { useChatStore } from '../store/chatStore';
 import { createLLMAgent, MAX_ITERATIONS } from '../llm/agent';
 import { isFinishDecision, type AgentDecision } from '../llm/parser';
@@ -36,6 +37,9 @@ export function ChatPanel(): React.ReactElement {
     currentReferenceImageUrl,
     clearReferenceImages,
     themeConfig,
+    saveCurrentConversation,
+    sidebarOpen,
+    toggleSidebar,
   } = useChatStore();
   const [inputValue, setInputValue] = useState('');
   const [enableMultiRound, setEnableMultiRound] = useState(false);
@@ -233,8 +237,10 @@ export function ChatPanel(): React.ReactElement {
       });
     } finally {
       setIsGenerating(false);
+      // 保存对话到历史
+      saveCurrentConversation();
     }
-  }, [inputValue, isGenerating, llmConfig, referenceImageUrls, currentReferenceImageUrl, clearReferenceImages, setIsGenerating, enableMultiRound, selectedModelForMultiRound]);
+  }, [inputValue, isGenerating, llmConfig, referenceImageUrls, currentReferenceImageUrl, clearReferenceImages, setIsGenerating, enableMultiRound, selectedModelForMultiRound, saveCurrentConversation]);
 
   // 清空消息
   const handleClear = useCallback(() => {
@@ -268,6 +274,14 @@ export function ChatPanel(): React.ReactElement {
         }}
       >
         <Box className="flex items-center gap-2">
+          {/* 侧边栏切换按钮 */}
+          {!sidebarOpen && (
+            <Tooltip title="显示侧边栏">
+              <IconButton onClick={toggleSidebar} sx={{ color: themeConfig.textSecondary }}>
+                <MenuIcon />
+              </IconButton>
+            </Tooltip>
+          )}
           <AutoAwesomeIcon sx={{ color: themeConfig.accentColor, fontSize: 28 }} />
           <Typography variant="h6" sx={{ color: themeConfig.textPrimary, fontWeight: 700, letterSpacing: 1 }}>
             AI 图像工坊

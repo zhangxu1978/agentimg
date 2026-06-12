@@ -6,7 +6,7 @@ import type { LLMProvider } from '../config/llm';
 
 /** LLM 选择器组件 */
 export function LLMSelector(): React.ReactElement {
-  const { llmProvider, setLLMProvider } = useChatStore();
+  const { llmProvider, setLLMProvider, themeConfig } = useChatStore();
   const [selectedProvider, setSelectedProvider] = useState<LLMProvider>(llmProvider);
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export function LLMSelector(): React.ReactElement {
 
   return (
     <Box>
-      <Typography variant="caption" sx={{ color: '#64748b', mb: 1, display: 'block' }}>
+      <Typography variant="caption" sx={{ color: themeConfig.textSecondary, mb: 1, display: 'block' }}>
         选择 LLM
       </Typography>
       <FormControl fullWidth size="small">
@@ -29,24 +29,23 @@ export function LLMSelector(): React.ReactElement {
           value={selectedProvider}
           onChange={handleChange}
           sx={{
-            bgcolor: 'rgba(255,255,255,0.04)',
-            color: '#e2e8f0',
+            bgcolor: themeConfig.bgInput,
+            color: themeConfig.textPrimary,
+            borderRadius: 1,
+            border: `1px solid ${themeConfig.borderColor}`,
             '& .MuiOutlinedInput-notchedOutline': {
-              borderColor: 'rgba(255,255,255,0.1)',
+              border: 'none',
             },
-            '&:hover .MuiOutlinedInput-notchedOutline': {
-              borderColor: 'rgba(124,58,237,0.4)',
-            },
-            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-              borderColor: '#7c3aed',
+            '&:hover': {
+              borderColor: themeConfig.accentColor,
             },
             '& .MuiSvgIcon-root': {
-              color: '#94a3b8',
+              color: themeConfig.textSecondary,
             },
           }}
         >
           {Object.entries(LLM_PROVIDERS).map(([key, config]) => (
-            <MenuItem key={key} value={key} sx={{ color: '#e2e8f0', bgcolor: '#1e293b' }}>
+            <MenuItem key={key} value={key} sx={{ color: themeConfig.textPrimary, bgcolor: themeConfig.bgSecondary }}>
               {config.name}
             </MenuItem>
           ))}

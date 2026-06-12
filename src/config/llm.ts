@@ -5,7 +5,7 @@
  */
 
 /** LLM 提供商 */
-export type LLMProvider = 'deepseek' | 'qwen' | 'other';
+export type LLMProvider = 'deepseek' | 'qwen' | 'agnes-flash' | 'sensenova-flash' | 'other';
 
 /** LLM 配置 */
 export interface LLMConfig {
@@ -30,6 +30,16 @@ export const LLM_PROVIDERS: Record<LLMProvider, { name: string; baseUrl: string;
     name: 'Qwen（通义千问）',
     baseUrl: 'https://dashscope.aliyuncs.com/api/v1',
     models: ['qwen-turbo', 'qwen-plus', 'qwen-max'],
+  },
+  'agnes-flash': {
+    name: 'Agnes 2.0 Flash',
+    baseUrl: 'https://apihub.agnes-ai.com/v1',
+    models: ['agnes-2.0-flash'],
+  },
+  'sensenova-flash': {
+    name: 'SenseNova 6.7 Flash Lite',
+    baseUrl: 'https://token.sensenova.cn/v1',
+    models: ['sensenova-6.7-flash-lite'],
   },
   other: {
     name: '其他（自定义）',

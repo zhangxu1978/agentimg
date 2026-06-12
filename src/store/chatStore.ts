@@ -4,8 +4,22 @@ import { modelRegistry } from '../models/registry';
 import { agnesImage21FlashTool } from '../models/agnes-image-21-flash';
 import { agnesImage20FlashTool } from '../models/agnes-image-20-flash';
 import { senseNovaU1FastTool } from '../models/sensenova-u1-fast';
+import { generateConversationTitle } from '../utils';
 
 import type { LLMConfig, LLMProvider } from '../config/llm';
+
+/** 对话信息（用于侧边栏列表） */
+export interface ConversationInfo {
+  id: string;
+  title: string;
+  created_at: number;
+  updated_at: number;
+}
+
+/** 对话详情（包含消息） */
+export interface ConversationDetail extends ConversationInfo {
+  messages: ChatMessage[];
+}
 
 export type ThemeType = 'light' | 'dark' | 'system' | 'ocean' | 'sunset';
 
@@ -135,6 +149,12 @@ interface ChatState {
   theme: ThemeType;
   /** 当前主题配置 */
   themeConfig: ThemeConfig;
+  /** 当前对话 ID */
+  currentConversationId: string | null;
+  /** 对话列表 */
+  conversations: ConversationInfo[];
+  /** 侧边栏是否打开 */
+  sidebarOpen: boolean;
 
   // Actions
   /** 添加消息 */
@@ -167,6 +187,18 @@ interface ChatState {
   setCurrentReferenceImageUrl: (url: string | null) => void;
   /** 设置主题 */
   setTheme: (theme: ThemeType) => void;
+  /** 加载对话列表 */
+  loadConversations: () => Promise<void>;
+  /** 加载单个对话 */
+  loadConversation: (id: string) => Promise<void>;
+  /** 创建新对话 */
+  createNewConversation: () => Promise<void>;
+  /** 保存当前对话 */
+  saveCurrentConversation: () => Promise<void>;
+  /** 删除对话 */
+  deleteConversation: (id: string) => Promise<void>;
+  /** 切换侧边栏 */
+  toggleSidebar: () => void;
 }
 
 /** 初始化 Agnes API Key */
@@ -195,7 +227,7 @@ function initLLMApiKey(): string {
 /** 初始化 LLM 提供商 */
 function initLLMProvider(): LLMProvider {
   const stored = localStorage.getItem('llm_provider');
-  if (stored && (stored === 'deepseek' || stored === 'qwen' || stored === 'other')) {
+  if (stored && (stored === 'deepseek' || stored === 'qwen' || stored === 'agnes-flash' || stored === 'sensenova-flash' || stored === 'other')) {
     return stored as LLMProvider;
   }
   return 'deepseek'; // 默认使用 DeepSeek
@@ -208,8 +240,14 @@ function initLLMConfig(): LLMConfig {
   return {
     provider,
     apiKey,
-    baseUrl: provider === 'deepseek' ? 'https://api.deepseek.com' : provider === 'qwen' ? 'https://dashscope.aliyuncs.com/api/v1' : '',
-    model: provider === 'deepseek' ? 'deepseek-v4-flash' : provider === 'qwen' ? 'qwen-turbo' : '',
+    baseUrl: provider === 'deepseek' ? 'https://api.deepseek.com/v1' : 
+             provider === 'qwen' ? 'https://dashscope.aliyuncs.com/api/v1' : 
+             provider === 'agnes-flash' ? 'https://apihub.agnes-ai.com/v1' : 
+             provider === 'sensenova-flash' ? 'https://token.sensenova.cn/v1' : '',
+    model: provider === 'deepseek' ? 'deepseek-chat' : 
+           provider === 'qwen' ? 'qwen-turbo' : 
+           provider === 'agnes-flash' ? 'agnes-2.0-flash' : 
+           provider === 'sensenova-flash' ? 'sensenova-6.7-flash-lite' : '',
   };
 }
 
@@ -241,7 +279,7 @@ const WELCOME_MESSAGE: ChatMessage = {
   timestamp: Date.now(),
 };
 
-export const useChatStore = create<ChatState>((set) => ({
+export const useChatStore = create<ChatState>((set, get) => ({
   messages: [WELCOME_MESSAGE],
   selectedModelId: DEFAULT_MODEL_ID,
   isGenerating: false,
@@ -254,6 +292,9 @@ export const useChatStore = create<ChatState>((set) => ({
   currentReferenceImageUrl: null,
   theme: initTheme(),
   themeConfig: getThemeConfig(initTheme()),
+  currentConversationId: null,
+  conversations: [],
+  sidebarOpen: true,
 
   addMessage: (message: ChatMessage) => {
     set((state) => ({
@@ -295,15 +336,26 @@ export const useChatStore = create<ChatState>((set) => ({
 
   setLLMProvider: (provider: LLMProvider) => {
     localStorage.setItem('llm_provider', provider);
-    set((state) => ({
+    // 根据提供商获取对应的 API Key
+    const state = get();
+    const apiKey = provider === 'agnes-flash' ? state.agnesApiKey : 
+                   provider === 'sensenova-flash' ? state.sensenovaApiKey : 
+                   state.llmApiKey;
+    set({
       llmProvider: provider,
       llmConfig: {
-        ...state.llmConfig,
         provider,
-        baseUrl: provider === 'deepseek' ? 'https://api.deepseek.com/v1' : provider === 'qwen' ? 'https://dashscope.aliyuncs.com/api/v1' : '',
-        model: provider === 'deepseek' ? 'deepseek-chat' : provider === 'qwen' ? 'qwen-turbo' : '',
+        apiKey,
+        baseUrl: provider === 'deepseek' ? 'https://api.deepseek.com/v1' : 
+                 provider === 'qwen' ? 'https://dashscope.aliyuncs.com/api/v1' : 
+                 provider === 'agnes-flash' ? 'https://apihub.agnes-ai.com/v1' : 
+                 provider === 'sensenova-flash' ? 'https://token.sensenova.cn/v1' : '',
+        model: provider === 'deepseek' ? 'deepseek-chat' : 
+               provider === 'qwen' ? 'qwen-turbo' : 
+               provider === 'agnes-flash' ? 'agnes-2.0-flash' : 
+               provider === 'sensenova-flash' ? 'sensenova-6.7-flash-lite' : '',
       },
-    }));
+    });
   },
 
   setLLMConfig: (config: LLMConfig) => {
@@ -311,7 +363,7 @@ export const useChatStore = create<ChatState>((set) => ({
   },
 
   clearMessages: () => {
-    set({ messages: [WELCOME_MESSAGE] });
+    set({ messages: [WELCOME_MESSAGE], currentConversationId: null });
   },
 
   addReferenceImageUrl: (url: string) => {
@@ -337,5 +389,162 @@ export const useChatStore = create<ChatState>((set) => ({
   setTheme: (theme: ThemeType) => {
     localStorage.setItem('theme', theme);
     set({ theme, themeConfig: getThemeConfig(theme) });
+  },
+
+  // 对话历史相关方法
+  loadConversations: async () => {
+    try {
+      const response = await fetch('http://localhost:3401/api/conversations');
+      const data = await response.json();
+      if (data.success) {
+        set({ conversations: data.data });
+      }
+    } catch (error) {
+      console.error('加载对话列表失败:', error);
+    }
+  },
+
+  loadConversation: async (id: string) => {
+    try {
+      const response = await fetch(`http://localhost:3401/api/conversations/${id}`);
+      const data = await response.json();
+      if (data.success && data.data) {
+        // 转换消息格式
+        const messages: ChatMessage[] = data.data.messages.map((msg: any) => ({
+          id: msg.id,
+          type: msg.type as any,
+          content: msg.content,
+          timestamp: msg.timestamp,
+          modelId: msg.model_id,
+          prompt: msg.prompt,
+          size: msg.size,
+          imageUrl: msg.image_url,
+          referenceImageUrl: msg.reference_image_url,
+          decision: msg.decision ? JSON.parse(msg.decision) : undefined,
+        }));
+        set({
+          messages,
+          currentConversationId: id,
+        });
+      }
+    } catch (error) {
+      console.error('加载对话失败:', error);
+    }
+  },
+
+  createNewConversation: async () => {
+    // 清空当前消息，创建新对话
+    set({
+      messages: [WELCOME_MESSAGE],
+      currentConversationId: null,
+    });
+  },
+
+  saveCurrentConversation: async () => {
+    const state = get();
+    const messages = state.messages.filter((m) => m.id !== 'welcome'); // 排除欢迎消息
+    
+    if (messages.length === 0) return;
+
+    // 获取第一条用户消息作为标题
+    const firstUserMessage = messages.find((m) => m.type === 'user');
+    const title = firstUserMessage ? generateConversationTitle(firstUserMessage.content) : '新对话';
+
+    try {
+      if (state.currentConversationId) {
+        // 更新现有对话的消息
+        // 先删除旧消息，再添加新消息
+        const messagesToSave = messages.map((msg) => ({
+          id: msg.id,
+          type: msg.type,
+          content: msg.content,
+          timestamp: msg.timestamp,
+          model_id: msg.modelId,
+          prompt: msg.prompt,
+          size: msg.size,
+          image_url: msg.imageUrl,
+          reference_image_url: msg.referenceImageUrl,
+          decision: msg.decision ? JSON.stringify(msg.decision) : undefined,
+        }));
+
+        await fetch(`http://localhost:3401/api/conversations/${state.currentConversationId}/messages/batch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: messagesToSave }),
+        });
+
+        // 更新对话标题
+        await fetch(`http://localhost:3401/api/conversations/${state.currentConversationId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title }),
+        });
+      } else {
+        // 创建新对话
+        const newId = `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        
+        const createResponse = await fetch('http://localhost:3401/api/conversations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: newId, title }),
+        });
+
+        const createData = await createResponse.json();
+        if (createData.success) {
+          set({ currentConversationId: newId });
+
+          // 批量添加消息
+          const messagesToSave = messages.map((msg) => ({
+            id: msg.id,
+            type: msg.type,
+            content: msg.content,
+            timestamp: msg.timestamp,
+            model_id: msg.modelId,
+            prompt: msg.prompt,
+            size: msg.size,
+            image_url: msg.imageUrl,
+            reference_image_url: msg.referenceImageUrl,
+            decision: msg.decision ? JSON.stringify(msg.decision) : undefined,
+          }));
+
+          await fetch(`http://localhost:3401/api/conversations/${newId}/messages/batch`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages: messagesToSave }),
+          });
+        }
+      }
+
+      // 刷新对话列表
+      get().loadConversations();
+    } catch (error) {
+      console.error('保存对话失败:', error);
+    }
+  },
+
+  deleteConversation: async (id: string) => {
+    try {
+      await fetch(`http://localhost:3401/api/conversations/${id}`, {
+        method: 'DELETE',
+      });
+
+      // 刷新对话列表
+      get().loadConversations();
+
+      // 如果删除的是当前对话，清空消息
+      const state = get();
+      if (state.currentConversationId === id) {
+        set({
+          messages: [WELCOME_MESSAGE],
+          currentConversationId: null,
+        });
+      }
+    } catch (error) {
+      console.error('删除对话失败:', error);
+    }
+  },
+
+  toggleSidebar: () => {
+    set((state) => ({ sidebarOpen: !state.sidebarOpen }));
   },
 }));

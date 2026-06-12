@@ -53,3 +53,20 @@ export function hasValidApiKey(): boolean {
   const envKey = import.meta.env.VITE_AGNES_API_KEY || '';
   return !!(stored || envKey);
 }
+
+/**
+ * 生成对话标题
+ * 截取对话第一句的前10个字作为主题
+ */
+export function generateConversationTitle(firstMessage: string): string {
+  // 去除空白字符
+  const cleaned = firstMessage.trim();
+  // 截取前10个字
+  const title = cleaned.substring(0, 10);
+  // 如果不足10个字，直接返回
+  if (cleaned.length <= 10) {
+    return title;
+  }
+  // 否则添加省略号
+  return title + '...';
+}
