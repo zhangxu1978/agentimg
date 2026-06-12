@@ -38,6 +38,8 @@ export async function generateImage(
       return generateAgnesImage21(parameters, config.agnesApiKey);
     case 'sensenova_u1_fast':
       return generateSensenovaImage(parameters, config.sensenovaApiKey);
+    case 'pollinations':
+      return generatePollinationsImage(parameters);
     default:
       throw new Error(`不支持的工具: ${tool}`);
   }
@@ -162,6 +164,29 @@ async function generateAgnesImage21(
   }
 
   return { url: imageUrl };
+}
+
+/**
+ * Pollinations 图像生成（只支持文生图，无需API Key）
+ */
+async function generatePollinationsImage(
+  params: AgentDecision['parameters']
+): Promise<GenerateResult> {
+  if (params.referenceImageUrl || params.referenceImageUrls) {
+    throw new Error('Pollinations 不支持图生图或多图合成');
+  }
+
+  const baseUrl = 'https://image.pollinations.ai';
+  
+  // 解析尺寸
+  const size = params.size || '512x512';
+  const [width, height] = size.split('x').map(Number);
+
+  // 构建URL
+  const encodedPrompt = encodeURIComponent(params.prompt);
+  const url = `${baseUrl}/prompt/${encodedPrompt}?width=${width}&height=${height}&model=turbo`;
+
+  return { url };
 }
 
 /**

@@ -25,6 +25,11 @@ const SYSTEM_PROMPT = `你是一个智能图像生成助手。你有以下三个
    - 支持尺寸：1664x2496(2:3)、2496x1664(3:2)、1760x2368(3:4)、2368x1760(4:3)、1824x2272(4:5)、2272x1824(5:4)、2048x2048(1:1)、2752x1536(16:9)、1536x2752(9:16)、3072x1376(21:9)、1344x3136(9:21)
    - 参数：prompt（必填）、size（可选，默认2752x1536)
 
+4. pollinations: 只支持文生图
+   - 适用场景：快速生成，无需API Key，适合测试和快速原型开发
+   - 支持尺寸：任意尺寸
+   - 参数：prompt（必填）、size（可选，默认512x512）
+
 当用户描述图像生成需求时，你需要：
 1. 分析用户意图（文生图、图生图、多图合成）
 2. 选择最合适的工具
@@ -167,7 +172,7 @@ function parseDecision(content: string): AgentDecision {
     }
 
     // 验证工具名称
-    const validTools = ['agnes_image_2_0_flash', 'agnes_image_2_1_flash', 'sensenova_u1_fast'];
+    const validTools = ['agnes_image_2_0_flash', 'agnes_image_2_1_flash', 'sensenova_u1_fast', 'pollinations'];
     if (!validTools.includes(decision.tool)) {
       // 尝试模糊匹配
       const toolMapping: Record<string, string> = {
@@ -191,6 +196,7 @@ function parseDecision(content: string): AgentDecision {
       'agnes_image_2_0_flash': '1024x1024',
       'agnes_image_2_1_flash': '1024x1024',
       'sensenova_u1_fast': '2752x1536',
+      'pollinations': '512x512',
     };
     decision.parameters.size = decision.parameters.size || defaultSizes[decision.tool] || '1024x1024';
 
@@ -208,6 +214,7 @@ function modelIdToToolName(modelId: string): string {
     'agnes-image-2.0-flash': 'agnes_image_2_0_flash',
     'agnes-image-2.1-flash': 'agnes_image_2_1_flash',
     'sensenova-u1-fast': 'sensenova_u1_fast',
+    'pollinations': 'pollinations',
   };
   return mapping[modelId] || modelId;
 }
