@@ -3,6 +3,7 @@ import { Box, Typography, IconButton, Tooltip } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
+import ImageIcon from '@mui/icons-material/Image';
 import type { ChatMessage } from '../types';
 import { useChatStore } from '../store/chatStore';
 import { formatTimestamp, downloadImage } from '../utils';
@@ -14,7 +15,7 @@ interface MessageBubbleProps {
 }
 
 export function MessageBubble({ message }: MessageBubbleProps): React.ReactElement | null {
-  const { isGenerating, setIsGenerating } = useChatStore();
+  const { isGenerating, setIsGenerating, addReferenceImageUrl } = useChatStore();
   const [viewerOpen, setViewerOpen] = useState(false);
 
   /** 处理重新生成 */
@@ -39,6 +40,13 @@ export function MessageBubble({ message }: MessageBubbleProps): React.ReactEleme
   const handleZoom = () => {
     if (message.imageUrl) {
       setViewerOpen(true);
+    }
+  };
+
+  /** 处理添加到参考图 */
+  const handleAddToReference = () => {
+    if (message.imageUrl) {
+      addReferenceImageUrl(message.imageUrl);
     }
   };
 
@@ -179,6 +187,18 @@ export function MessageBubble({ message }: MessageBubbleProps): React.ReactEleme
                   }}
                 >
                   <DownloadIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="添加到参考图">
+                <IconButton
+                  size="small"
+                  onClick={handleAddToReference}
+                  sx={{
+                    color: '#94a3b8',
+                    '&:hover': { color: '#ec4899', bgcolor: 'rgba(236,72,153,0.15)' },
+                  }}
+                >
+                  <ImageIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
               <Tooltip title="重新生成">

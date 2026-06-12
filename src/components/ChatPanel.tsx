@@ -20,6 +20,7 @@ import { createLLMAgent, MAX_ITERATIONS } from '../llm/agent';
 import { isFinishDecision, type AgentDecision } from '../llm/parser';
 import { ReferenceImageInput } from './ReferenceImageInput';
 import { SettingsPanel } from './SettingsPanel';
+import { MessageBubble } from './MessageBubble';
 import { modelRegistry } from '../models/registry';
 import type { GenerateResult } from '../types';
 
@@ -382,7 +383,7 @@ export function ChatPanel(): React.ReactElement {
         }}
       >
         {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} themeConfig={themeConfig} />
+          <MessageBubble key={message.id} message={message} />
         ))}
         <div ref={messagesEndRef} />
       </Box>
@@ -460,159 +461,4 @@ export function ChatPanel(): React.ReactElement {
   );
 }
 
-/** 消息气泡组件 */
-function MessageBubble({ message, themeConfig }: { message: any; themeConfig: any }) {
-  const isUser = message.type === 'user';
-  const isAgent = message.type === 'agent-text';
-  const isError = message.type === 'agent-error';
-  const isDecision = message.type === 'agent-decision';
-  const isImage = message.type === 'agent-image';
 
-  // 用户消息
-  if (isUser) {
-    return (
-      <Box
-        sx={{
-          alignSelf: 'flex-end',
-          bgcolor: themeConfig.userBubble,
-          color: '#fff',
-          px: 2,
-          py: 1.5,
-          borderRadius: 2,
-          maxWidth: '70%',
-          wordBreak: 'break-word',
-        }}
-      >
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-          {message.content}
-        </Typography>
-        {message.referenceImageUrl && (
-          <Box sx={{ mt: 1, borderRadius: 1, overflow: 'hidden' }}>
-            <img src={message.referenceImageUrl} alt="参考图" style={{ maxWidth: '100%', maxHeight: 200 }} />
-          </Box>
-        )}
-      </Box>
-    );
-  }
-
-  // Agent 文本消息
-  if (isAgent) {
-    return (
-      <Box
-        sx={{
-          alignSelf: 'flex-start',
-          bgcolor: themeConfig.agentBubble,
-          color: themeConfig.textPrimary,
-          px: 2,
-          py: 1.5,
-          borderRadius: 2,
-          maxWidth: '70%',
-          wordBreak: 'break-word',
-        }}
-      >
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-          {message.content}
-        </Typography>
-      </Box>
-    );
-  }
-
-  // Agent 决策消息
-  if (isDecision) {
-    return (
-      <Box
-        sx={{
-          alignSelf: 'flex-start',
-          bgcolor: `${themeConfig.accentColor}10`,
-          color: themeConfig.accentColor,
-          px: 2,
-          py: 1.5,
-          borderRadius: 2,
-          border: `1px solid ${themeConfig.accentColor}40`,
-          maxWidth: '80%',
-          wordBreak: 'break-word',
-        }}
-      >
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-          {message.content}
-        </Typography>
-      </Box>
-    );
-  }
-
-  // 错误消息
-  if (isError) {
-    return (
-      <Box
-        sx={{
-          alignSelf: 'flex-start',
-          bgcolor: 'rgba(239,68,68,0.1)',
-          color: '#fca5a5',
-          px: 2,
-          py: 1.5,
-          borderRadius: 2,
-          border: '1px solid rgba(239,68,68,0.3)',
-          maxWidth: '70%',
-          wordBreak: 'break-word',
-        }}
-      >
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-          {message.content}
-        </Typography>
-      </Box>
-    );
-  }
-
-  // 图片消息
-  if (isImage) {
-    return (
-      <Box
-        sx={{
-          alignSelf: 'flex-start',
-          maxWidth: '80%',
-        }}
-      >
-        <Typography variant="body2" sx={{ color: themeConfig.accentColor, mb: 1 }}>
-          {message.content}
-        </Typography>
-        {message.modelId && (
-          <Chip
-            label={message.modelId}
-            size="small"
-            sx={{
-              bgcolor: `${themeConfig.accentColor}20`,
-              color: themeConfig.accentColor,
-              fontSize: '0.7rem',
-              mb: 1,
-            }}
-          />
-        )}
-        <Box
-          sx={{
-            borderRadius: 2,
-            overflow: 'hidden',
-            border: `1px solid ${themeConfig.borderColor}`,
-          }}
-        >
-          <img
-            src={message.imageUrl}
-            alt="Generated"
-            style={{
-              maxWidth: '100%',
-              display: 'block',
-              cursor: 'pointer',
-            }}
-            onClick={() => window.open(message.imageUrl, '_blank')}
-          />
-        </Box>
-        {message.prompt && (
-          <Typography variant="caption" sx={{ color: themeConfig.textSecondary, mt: 0.5, display: 'block' }}>
-            Prompt: {message.prompt}
-          </Typography>
-        )}
-      </Box>
-    );
-  }
-
-  return null;
-}
