@@ -7,6 +7,96 @@ import { senseNovaU1FastTool } from '../models/sensenova-u1-fast';
 import { getAllModelConfigs } from '../config/models';
 import type { LLMConfig, LLMProvider } from '../config/llm';
 
+export type ThemeType = 'light' | 'dark' | 'system' | 'ocean' | 'sunset';
+
+export interface ThemeConfig {
+  id: ThemeType;
+  name: string;
+  bgPrimary: string;
+  bgSecondary: string;
+  bgCard: string;
+  bgInput: string;
+  textPrimary: string;
+  textSecondary: string;
+  borderColor: string;
+  accentColor: string;
+  userBubble: string;
+  agentBubble: string;
+}
+
+export const themeConfigs: Record<ThemeType, ThemeConfig> = {
+  light: {
+    id: 'light',
+    name: '明亮',
+    bgPrimary: '#ffffff',
+    bgSecondary: '#f8fafc',
+    bgCard: '#f1f5f9',
+    bgInput: '#ffffff',
+    textPrimary: '#1e293b',
+    textSecondary: '#64748b',
+    borderColor: '#e2e8f0',
+    accentColor: '#7c3aed',
+    userBubble: '#7c3aed',
+    agentBubble: '#e2e8f0',
+  },
+  dark: {
+    id: 'dark',
+    name: '暗黑',
+    bgPrimary: '#0f172a',
+    bgSecondary: '#1e293b',
+    bgCard: '#334155',
+    bgInput: '#1e293b',
+    textPrimary: '#e2e8f0',
+    textSecondary: '#94a3b8',
+    borderColor: 'rgba(255,255,255,0.1)',
+    accentColor: '#a78bfa',
+    userBubble: '#7c3aed',
+    agentBubble: 'rgba(255,255,255,0.08)',
+  },
+  system: {
+    id: 'system',
+    name: '系统',
+    bgPrimary: '#ffffff',
+    bgSecondary: '#f8fafc',
+    bgCard: '#f1f5f9',
+    bgInput: '#ffffff',
+    textPrimary: '#1e293b',
+    textSecondary: '#64748b',
+    borderColor: '#e2e8f0',
+    accentColor: '#7c3aed',
+    userBubble: '#7c3aed',
+    agentBubble: '#e2e8f0',
+  },
+  ocean: {
+    id: 'ocean',
+    name: '海洋',
+    bgPrimary: '#0c4a6e',
+    bgSecondary: '#075985',
+    bgCard: '#0369a1',
+    bgInput: '#075985',
+    textPrimary: '#f0f9ff',
+    textSecondary: '#7dd3fc',
+    borderColor: 'rgba(255,255,255,0.15)',
+    accentColor: '#22d3ee',
+    userBubble: '#0891b2',
+    agentBubble: 'rgba(255,255,255,0.1)',
+  },
+  sunset: {
+    id: 'sunset',
+    name: '日落',
+    bgPrimary: '#4c1d95',
+    bgSecondary: '#5b21b6',
+    bgCard: '#7c3aed',
+    bgInput: '#5b21b6',
+    textPrimary: '#fdf4ff',
+    textSecondary: '#e9d5ff',
+    borderColor: 'rgba(255,255,255,0.2)',
+    accentColor: '#f472b6',
+    userBubble: '#ec4899',
+    agentBubble: 'rgba(255,255,255,0.12)',
+  },
+};
+
 // 注册所有模型
 modelRegistry.register(agnesImage21FlashTool);
 modelRegistry.register(agnesImage20FlashTool);
@@ -14,6 +104,9 @@ modelRegistry.register(senseNovaU1FastTool);
 
 /** 默认选中的模型 */
 const DEFAULT_MODEL_ID = 'agnes-image-21-flash';
+
+/** 默认主题 */
+const DEFAULT_THEME: ThemeType = 'light';
 
 /** 聊天 Store 状态定义 */
 interface ChatState {
@@ -37,6 +130,10 @@ interface ChatState {
   referenceImageUrls: string[];
   /** 当前参考图 URL（用于图生图，单个） */
   currentReferenceImageUrl: string | null;
+  /** 当前主题 */
+  theme: ThemeType;
+  /** 当前主题配置 */
+  themeConfig: ThemeConfig;
 
   // Actions
   /** 添加消息 */
@@ -67,6 +164,8 @@ interface ChatState {
   clearReferenceImages: () => void;
   /** 设置当前参考图（单个） */
   setCurrentReferenceImageUrl: (url: string | null) => void;
+  /** 设置主题 */
+  setTheme: (theme: ThemeType) => void;
 }
 
 /** 初始化 Agnes API Key */
@@ -113,6 +212,26 @@ function initLLMConfig(): LLMConfig {
   };
 }
 
+/** 初始化主题 */
+function initTheme(): ThemeType {
+  const stored = localStorage.getItem('theme');
+  if (stored && (stored === 'light' || stored === 'dark' || stored === 'system' || stored === 'ocean' || stored === 'sunset')) {
+    return stored as ThemeType;
+  }
+  return DEFAULT_THEME;
+}
+
+/** 获取主题配置 */
+function getThemeConfig(theme: ThemeType): ThemeConfig {
+  if (theme === 'system') {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return themeConfigs.dark;
+    }
+    return themeConfigs.light;
+  }
+  return themeConfigs[theme];
+}
+
 /** 欢迎消息 */
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
@@ -132,6 +251,8 @@ export const useChatStore = create<ChatState>((set) => ({
   llmConfig: initLLMConfig(),
   referenceImageUrls: [],
   currentReferenceImageUrl: null,
+  theme: initTheme(),
+  themeConfig: getThemeConfig(initTheme()),
 
   addMessage: (message: ChatMessage) => {
     set((state) => ({
@@ -210,5 +331,10 @@ export const useChatStore = create<ChatState>((set) => ({
 
   setCurrentReferenceImageUrl: (url: string | null) => {
     set({ currentReferenceImageUrl: url });
+  },
+
+  setTheme: (theme: ThemeType) => {
+    localStorage.setItem('theme', theme);
+    set({ theme, themeConfig: getThemeConfig(theme) });
   },
 }));

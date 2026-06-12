@@ -27,6 +27,7 @@ export function ChatPanel(): React.ReactElement {
     referenceImageUrls,
     currentReferenceImageUrl,
     clearReferenceImages,
+    themeConfig,
   } = useChatStore();
   const [inputValue, setInputValue] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -143,23 +144,24 @@ export function ChatPanel(): React.ReactElement {
         display: 'flex',
         flexDirection: 'column',
         height: '100vh',
-        bgcolor: '#0f172a',
-        color: '#e2e8f0',
+        bgcolor: themeConfig.bgSecondary,
+        color: themeConfig.textPrimary,
       }}
     >
       {/* 顶部栏 */}
       <Box
         sx={{
           p: 2,
-          borderBottom: '1px solid rgba(255,255,255,0.1)',
+          borderBottom: `1px solid ${themeConfig.borderColor}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          bgcolor: themeConfig.bgPrimary,
         }}
       >
         <Box className="flex items-center gap-2">
-          <AutoAwesomeIcon sx={{ color: '#7c3aed', fontSize: 28 }} />
-          <Typography variant="h6" sx={{ color: '#e2e8f0', fontWeight: 700, letterSpacing: 1 }}>
+          <AutoAwesomeIcon sx={{ color: themeConfig.accentColor, fontSize: 28 }} />
+          <Typography variant="h6" sx={{ color: themeConfig.textPrimary, fontWeight: 700, letterSpacing: 1 }}>
             AI 图像工坊
           </Typography>
           {/* 模式指示 */}
@@ -167,16 +169,16 @@ export function ChatPanel(): React.ReactElement {
             label={isMultiComposeMode ? '多图合成' : isImg2ImgMode ? '图生图' : '文生图'}
             size="small"
             sx={{
-              bgcolor: isMultiComposeMode ? 'rgba(59,130,246,0.2)' : isImg2ImgMode ? 'rgba(236,72,153,0.2)' : 'rgba(124,58,237,0.2)',
-              color: isMultiComposeMode ? '#60a5fa' : isImg2ImgMode ? '#f9a8d4' : '#c4b5fd',
+              bgcolor: isMultiComposeMode ? 'rgba(59,130,246,0.2)' : isImg2ImgMode ? 'rgba(236,72,153,0.2)' : `${themeConfig.accentColor}20`,
+              color: isMultiComposeMode ? '#60a5fa' : isImg2ImgMode ? '#f9a8d4' : themeConfig.accentColor,
               fontWeight: 600,
               fontSize: '0.7rem',
-              border: `1px solid ${isMultiComposeMode ? 'rgba(59,130,246,0.4)' : isImg2ImgMode ? 'rgba(236,72,153,0.4)' : 'rgba(124,58,237,0.4)'}`,
+              border: `1px solid ${isMultiComposeMode ? 'rgba(59,130,246,0.4)' : isImg2ImgMode ? 'rgba(236,72,153,0.4)' : `${themeConfig.accentColor}40`}`,
             }}
           />
         </Box>
         <Tooltip title="清空对话">
-          <IconButton onClick={handleClear} sx={{ color: '#64748b', '&:hover': { color: '#94a3b8' } }}>
+          <IconButton onClick={handleClear} sx={{ color: themeConfig.textSecondary, '&:hover': { color: themeConfig.textPrimary } }}>
             <DeleteOutlineIcon />
           </IconButton>
         </Tooltip>
@@ -202,7 +204,7 @@ export function ChatPanel(): React.ReactElement {
         }}
       >
         {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} />
+          <MessageBubble key={message.id} message={message} themeConfig={themeConfig} />
         ))}
         <div ref={messagesEndRef} />
       </Box>
@@ -211,8 +213,8 @@ export function ChatPanel(): React.ReactElement {
       <Box
         sx={{
           p: 2,
-          borderTop: '1px solid rgba(255,255,255,0.1)',
-          bgcolor: 'rgba(15,23,42,0.95)',
+          borderTop: `1px solid ${themeConfig.borderColor}`,
+          bgcolor: themeConfig.bgPrimary,
         }}
       >
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-end' }}>
@@ -233,21 +235,22 @@ export function ChatPanel(): React.ReactElement {
             disabled={isGenerating}
             sx={{
               '& .MuiOutlinedInput-root': {
-                bgcolor: 'rgba(255,255,255,0.04)',
+                bgcolor: themeConfig.bgInput,
                 borderRadius: 2,
-                color: '#e2e8f0',
+                color: themeConfig.textPrimary,
+                border: `1px solid ${themeConfig.borderColor}`,
                 '& fieldset': {
-                  borderColor: 'rgba(255,255,255,0.1)',
+                  borderColor: 'transparent',
                 },
                 '&:hover fieldset': {
-                  borderColor: 'rgba(124,58,237,0.5)',
+                  borderColor: `${themeConfig.accentColor}50`,
                 },
                 '&.Mui-focused fieldset': {
-                  borderColor: '#7c3aed',
+                  borderColor: themeConfig.accentColor,
                 },
               },
               '& .MuiInputBase-input::placeholder': {
-                color: '#64748b',
+                color: themeConfig.textSecondary,
                 opacity: 1,
               },
             }}
@@ -257,17 +260,17 @@ export function ChatPanel(): React.ReactElement {
             disabled={!inputValue.trim() || isGenerating}
             sx={{
               bgcolor: inputValue.trim()
-                ? '#7c3aed'
-                : 'rgba(255,255,255,0.05)',
-              color: inputValue.trim() ? '#fff' : '#64748b',
+                ? themeConfig.accentColor
+                : `${themeConfig.accentColor}10`,
+              color: inputValue.trim() ? '#fff' : themeConfig.textSecondary,
               '&:hover': {
                 bgcolor: inputValue.trim()
-                  ? '#6d28d9'
-                  : 'rgba(255,255,255,0.08)',
+                  ? themeConfig.accentColor
+                  : `${themeConfig.accentColor}20`,
               },
               '&.Mui-disabled': {
-                bgcolor: 'rgba(255,255,255,0.05)',
-                color: '#64748b',
+                bgcolor: `${themeConfig.accentColor}10`,
+                color: themeConfig.textSecondary,
               },
             }}
           >
@@ -280,7 +283,7 @@ export function ChatPanel(): React.ReactElement {
 }
 
 /** 消息气泡组件 */
-function MessageBubble({ message }: { message: any }) {
+function MessageBubble({ message, themeConfig }: { message: any; themeConfig: any }) {
   const isUser = message.type === 'user';
   const isAgent = message.type === 'agent-text';
   const isError = message.type === 'agent-error';
@@ -293,7 +296,7 @@ function MessageBubble({ message }: { message: any }) {
       <Box
         sx={{
           alignSelf: 'flex-end',
-          bgcolor: '#7c3aed',
+          bgcolor: themeConfig.userBubble,
           color: '#fff',
           px: 2,
           py: 1.5,
@@ -320,8 +323,8 @@ function MessageBubble({ message }: { message: any }) {
       <Box
         sx={{
           alignSelf: 'flex-start',
-          bgcolor: 'rgba(255,255,255,0.05)',
-          color: '#e2e8f0',
+          bgcolor: themeConfig.agentBubble,
+          color: themeConfig.textPrimary,
           px: 2,
           py: 1.5,
           borderRadius: 2,
@@ -342,12 +345,12 @@ function MessageBubble({ message }: { message: any }) {
       <Box
         sx={{
           alignSelf: 'flex-start',
-          bgcolor: 'rgba(124,58,237,0.1)',
-          color: '#c4b5fd',
+          bgcolor: `${themeConfig.accentColor}10`,
+          color: themeConfig.accentColor,
           px: 2,
           py: 1.5,
           borderRadius: 2,
-          border: '1px solid rgba(124,58,237,0.3)',
+          border: `1px solid ${themeConfig.accentColor}40`,
           maxWidth: '80%',
           wordBreak: 'break-word',
         }}
@@ -391,7 +394,7 @@ function MessageBubble({ message }: { message: any }) {
           maxWidth: '80%',
         }}
       >
-        <Typography variant="body2" sx={{ color: '#c4b5fd', mb: 1 }}>
+        <Typography variant="body2" sx={{ color: themeConfig.accentColor, mb: 1 }}>
           {message.content}
         </Typography>
         {message.modelId && (
@@ -399,8 +402,8 @@ function MessageBubble({ message }: { message: any }) {
             label={message.modelId}
             size="small"
             sx={{
-              bgcolor: 'rgba(124,58,237,0.2)',
-              color: '#c4b5fd',
+              bgcolor: `${themeConfig.accentColor}20`,
+              color: themeConfig.accentColor,
               fontSize: '0.7rem',
               mb: 1,
             }}
@@ -410,7 +413,7 @@ function MessageBubble({ message }: { message: any }) {
           sx={{
             borderRadius: 2,
             overflow: 'hidden',
-            border: '1px solid rgba(255,255,255,0.1)',
+            border: `1px solid ${themeConfig.borderColor}`,
           }}
         >
           <img
@@ -425,7 +428,7 @@ function MessageBubble({ message }: { message: any }) {
           />
         </Box>
         {message.prompt && (
-          <Typography variant="caption" sx={{ color: '#64748b', mt: 0.5, display: 'block' }}>
+          <Typography variant="caption" sx={{ color: themeConfig.textSecondary, mt: 0.5, display: 'block' }}>
             Prompt: {message.prompt}
           </Typography>
         )}

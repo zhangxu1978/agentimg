@@ -1,16 +1,20 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        'bg-primary': '#1a1a2e',
-        'bg-secondary': '#16213e',
-        'bg-card': '#0f3460',
-        'accent-blue': '#4361ee',
-        'accent-purple': '#7b2cbf',
-        'text-primary': '#e2e8f0',
-        'text-secondary': '#94a3b8',
+        'bg-primary': '#ffffff',
+        'bg-secondary': '#f8fafc',
+        'bg-card': '#f1f5f9',
+        'bg-input': '#ffffff',
+        'text-primary': '#1e293b',
+        'text-secondary': '#64748b',
+        'border-color': '#e2e8f0',
+        'accent-color': '#7c3aed',
+        'user-bubble': '#7c3aed',
+        'agent-bubble': '#e2e8f0',
       },
     },
   },
