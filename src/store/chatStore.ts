@@ -4,7 +4,7 @@ import { modelRegistry } from '../models/registry';
 import { agnesImage21FlashTool } from '../models/agnes-image-21-flash';
 import { agnesImage20FlashTool } from '../models/agnes-image-20-flash';
 import { senseNovaU1FastTool } from '../models/sensenova-u1-fast';
-import { getAllModelConfigs } from '../config/models';
+
 import type { LLMConfig, LLMProvider } from '../config/llm';
 
 export type ThemeType = 'light' | 'dark' | 'system' | 'ocean' | 'sunset';
@@ -101,6 +101,7 @@ export const themeConfigs: Record<ThemeType, ThemeConfig> = {
 modelRegistry.register(agnesImage21FlashTool);
 modelRegistry.register(agnesImage20FlashTool);
 modelRegistry.register(senseNovaU1FastTool);
+
 
 /** 默认选中的模型 */
 const DEFAULT_MODEL_ID = 'agnes-image-21-flash';

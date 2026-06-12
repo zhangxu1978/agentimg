@@ -93,12 +93,14 @@ export class LLMAgent {
    * @param userInput 用户输入
    * @param referenceImageUrls 参考图 URL（可选）
    * @param onIteration 每轮执行后的回调函数
+   * @param forcedModelId 强制使用的模型 ID（可选，为 'auto' 时由 Agent 自主选择）
    * @returns 多轮执行结果
    */
   async handleUserInputMultiRound(
     userInput: string,
     referenceImageUrls?: string[],
-    onIteration?: (decision: AgentDecision, iteration: number, result?: GenerateResult) => void
+    onIteration?: (decision: AgentDecision, iteration: number, result?: GenerateResult) => void,
+    forcedModelId: string = 'auto'
   ): Promise<MultiRoundResult> {
     const results: GenerateResult[] = [];
     let iteration = 0;
@@ -116,48 +118,74 @@ export class LLMAgent {
           console.log(`\n=== 第 ${iteration} 轮调用 ===`);
           console.log(`对话历史长度: ${this.conversationHistory.length}`);
           console.log(`最后一条消息:`, JSON.stringify(this.conversationHistory[this.conversationHistory.length - 1], null, 2));
+          console.log(`强制模型: ${forcedModelId}`);
         }
 
-        // 调用 LLM，获取决策
-        const llmResponse = await callLLM(this.config, this.conversationHistory);
+        let decision: AgentDecision;
+        
+        if (forcedModelId !== 'auto') {
+          // 使用指定的模型，直接构建决策
+          const modelTool = modelRegistry.getTool(forcedModelId);
+          if (!modelTool) {
+            throw new Error(`指定的模型 "${forcedModelId}" 不存在`);
+          }
+          
+          decision = {
+            tool: forcedModelId,
+            reason: '用户指定模型',
+            parameters: {
+              prompt: userInput,
+            },
+          };
+          
+          // 调试日志
+          if (DEBUG_MODE) {
+            console.log(`\n使用指定模型: ${forcedModelId}`);
+          }
+        } else {
+          // 调用 LLM，获取决策
+          const llmResponse = await callLLM(this.config, this.conversationHistory);
 
-        // 调试日志：输出 LLM 返回内容
-        if (DEBUG_MODE) {
-          console.log(`\nLLM 返回内容:`);
-          console.log(llmResponse);
+          // 调试日志：输出 LLM 返回内容
+          if (DEBUG_MODE) {
+            console.log(`\nLLM 返回内容:`);
+            console.log(llmResponse);
+          }
+
+          // 解析决策
+          decision = parseAgentDecision(llmResponse);
+
+          // 调试日志：输出解析结果
+          if (DEBUG_MODE) {
+            console.log(`\n解析后的决策:`);
+            console.log(JSON.stringify(decision, null, 2));
+            console.log(`是否为结束决策: ${isFinishDecision(decision)}`);
+          }
+
+          // 添加 LLM 响应到对话历史
+          this.conversationHistory.push({
+            role: 'assistant',
+            content: llmResponse,
+          });
         }
 
-        // 解析决策
-        const decision = parseAgentDecision(llmResponse);
-
-        // 调试日志：输出解析结果
-        if (DEBUG_MODE) {
-          console.log(`\n解析后的决策:`);
-          console.log(JSON.stringify(decision, null, 2));
-          console.log(`是否为结束决策: ${isFinishDecision(decision)}`);
-        }
-
-        // 添加 LLM 响应到对话历史
-        this.conversationHistory.push({
-          role: 'assistant',
-          content: llmResponse,
-        });
-
-        // 检查是否为结束决策
-        if (isFinishDecision(decision)) {
+        // 检查是否为结束决策（仅在 Agent 自主选择时有效）
+        if (forcedModelId === 'auto' && isFinishDecision(decision)) {
           // 调用回调
           onIteration?.(decision, iteration);
           break;
         }
 
-        // 验证决策
-        validateDecision(decision, referenceImageUrls);
+        // 验证决策（仅在 Agent 自主选择时验证）
+        if (forcedModelId === 'auto') {
+          validateDecision(decision, referenceImageUrls);
+        }
 
         // 执行工具
         const result = await this.executeTool(decision);
         results.push(result);
 
-        // 将工具执行结果添加到对话历史，让 LLM 知道执行情况
+        // 将工具执行结果添加到对话历史（两种模式都需要）
         const toolResultMessage: LLMMessage = {
           role: 'user',
           content: `工具执行结果：使用 ${result.model} 成功生成图像，URL: ${result.url}`,

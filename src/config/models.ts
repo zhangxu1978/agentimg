@@ -91,6 +91,7 @@ export const MODEL_CONFIGS: ModelConfig[] = [
     color: '#3b82f6', // 蓝色
     pricing: '按实际计费',
   },
+
 ];
 
 /** 根据模型 ID 获取配置 */

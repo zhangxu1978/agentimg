@@ -8,7 +8,8 @@ import {
   Chip,
   Tooltip,
   Switch,
-  FormControlLabel,
+  Select,
+  MenuItem,
 } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -19,6 +20,7 @@ import { createLLMAgent, MAX_ITERATIONS } from '../llm/agent';
 import { isFinishDecision, type AgentDecision } from '../llm/parser';
 import { ReferenceImageInput } from './ReferenceImageInput';
 import { SettingsPanel } from './SettingsPanel';
+import { modelRegistry } from '../models/registry';
 import type { GenerateResult } from '../types';
 
 /** 聊天面板组件 */
@@ -36,8 +38,11 @@ export function ChatPanel(): React.ReactElement {
   } = useChatStore();
   const [inputValue, setInputValue] = useState('');
   const [enableMultiRound, setEnableMultiRound] = useState(false);
+  const [selectedModelForMultiRound, setSelectedModelForMultiRound] = useState<string>('auto');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  
+  const availableModels = modelRegistry.getAllTools();
 
   // 自动滚动到底部
   useEffect(() => {
@@ -91,16 +96,22 @@ export function ChatPanel(): React.ReactElement {
       
       console.log('=== ChatPanel 调试信息 ===');
       console.log('enableMultiRound:', enableMultiRound);
+      console.log('selectedModelForMultiRound:', selectedModelForMultiRound);
       console.log('llmConfig:', JSON.stringify(llmConfig));
 
       if (enableMultiRound) {
         console.log('=== 进入多轮调用模式 ===');
         // 多轮调用模式
         useChatStore.getState().removeMessage(loadingId);
+        
+        const modelInfo = selectedModelForMultiRound === 'auto' 
+          ? 'Agent 自主选择' 
+          : modelRegistry.getTool(selectedModelForMultiRound)?.name || selectedModelForMultiRound;
+        
         useChatStore.getState().addMessage({
           id: `multi_round_start_${Date.now()}`,
           type: 'agent-text',
-          content: `🔄 已启用多轮调用模式，最大调用次数：${MAX_ITERATIONS}`,
+          content: `🔄 已启用多轮调用模式，最大调用次数：${MAX_ITERATIONS}，模型：${modelInfo}`,
           timestamp: Date.now(),
         });
 
@@ -119,11 +130,11 @@ export function ChatPanel(): React.ReactElement {
             useChatStore.getState().addMessage({
               id: `decision_${Date.now()}`,
               type: 'agent-decision',
-              content: `🤖 第 ${iteration} 轮 - Agent 选择使用 **${decision.tool}** 工具\n\n📋 选择原因：${decision.reason}`,
+              content: `🤖 第 ${iteration} 轮 - ${selectedModelForMultiRound === 'auto' ? 'Agent 选择' : '指定'}使用 **${selectedModelForMultiRound === 'auto' ? decision.tool : modelInfo}** 工具\n\n📋 选择原因：${selectedModelForMultiRound === 'auto' ? decision.reason : '用户指定模型'}`,
               timestamp: Date.now(),
               decision: {
-                tool: decision.tool,
-                reason: decision.reason,
+                tool: selectedModelForMultiRound === 'auto' ? decision.tool : selectedModelForMultiRound,
+                reason: selectedModelForMultiRound === 'auto' ? decision.reason : '用户指定模型',
                 parameters: {
                   prompt: decision.parameters.prompt || '',
                   size: decision.parameters.size,
@@ -150,7 +161,7 @@ export function ChatPanel(): React.ReactElement {
         };
 
         // 调用多轮方法
-        const multiResult = await agent.handleUserInputMultiRound(trimmed, currentReferenceUrls, onIteration);
+        const multiResult = await agent.handleUserInputMultiRound(trimmed, currentReferenceUrls, onIteration, selectedModelForMultiRound);
 
         if (multiResult.status === 'error') {
           useChatStore.getState().addMessage({
@@ -222,7 +233,7 @@ export function ChatPanel(): React.ReactElement {
     } finally {
       setIsGenerating(false);
     }
-  }, [inputValue, isGenerating, llmConfig, referenceImageUrls, currentReferenceImageUrl, clearReferenceImages, setIsGenerating, enableMultiRound]);
+  }, [inputValue, isGenerating, llmConfig, referenceImageUrls, currentReferenceImageUrl, clearReferenceImages, setIsGenerating, enableMultiRound, selectedModelForMultiRound]);
 
   // 清空消息
   const handleClear = useCallback(() => {
@@ -301,6 +312,48 @@ export function ChatPanel(): React.ReactElement {
               />
             </Box>
           </Tooltip>
+          
+          {/* 模型选择下拉框 */}
+          <Select
+            value={selectedModelForMultiRound}
+            onChange={(e) => setSelectedModelForMultiRound(e.target.value)}
+            disabled={!enableMultiRound || isGenerating}
+            size="small"
+            sx={{
+              width: 120,
+              bgcolor: themeConfig.bgInput,
+              color: themeConfig.textPrimary,
+              borderRadius: 1,
+              border: `1px solid ${themeConfig.borderColor}`,
+              fontSize: '0.75rem',
+              '& .MuiOutlinedInput-notchedOutline': {
+                border: 'none',
+              },
+              '&:hover': {
+                borderColor: themeConfig.accentColor,
+              },
+              '&.Mui-disabled': {
+                opacity: 0.5,
+              },
+            }}
+          >
+            <MenuItem value="auto">Agent 自主</MenuItem>
+            {availableModels.map((model) => (
+              <MenuItem key={model.id} value={model.id}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box
+                    sx={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      bgcolor: model.color,
+                    }}
+                  />
+                  {model.name}
+                </Box>
+              </MenuItem>
+            ))}
+          </Select>
           <Tooltip title="清空对话">
             <IconButton onClick={handleClear} sx={{ color: themeConfig.textSecondary, '&:hover': { color: themeConfig.textPrimary } }}>
               <DeleteOutlineIcon />
