@@ -236,7 +236,9 @@ function initLLMProvider(): LLMProvider {
 /** 初始化 LLM 配置 */
 function initLLMConfig(): LLMConfig {
   const provider = initLLMProvider();
-  const apiKey = initLLMApiKey();
+  const apiKey = provider === 'agnes-flash' ? initAgnesApiKey() : 
+                 provider === 'sensenova-flash' ? initSenseNovaApiKey() : 
+                 initLLMApiKey();
   return {
     provider,
     apiKey,
@@ -318,12 +320,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setAgnesApiKey: (key: string) => {
     localStorage.setItem('agnes_api_key', key);
-    set({ agnesApiKey: key });
+    set((state) => ({
+      agnesApiKey: key,
+      llmConfig: state.llmProvider === 'agnes-flash' ? { ...state.llmConfig, apiKey: key } : state.llmConfig,
+    }));
   },
 
   setSenseNovaApiKey: (key: string) => {
     localStorage.setItem('sensenova_api_key', key);
-    set({ sensenovaApiKey: key });
+    set((state) => ({
+      sensenovaApiKey: key,
+      llmConfig: state.llmProvider === 'sensenova-flash' ? { ...state.llmConfig, apiKey: key } : state.llmConfig,
+    }));
   },
 
   setLLMApiKey: (key: string) => {
@@ -454,6 +462,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (state.currentConversationId) {
         // 更新现有对话的消息
         // 先删除旧消息，再添加新消息
+        await fetch(`http://localhost:3401/api/conversations/${state.currentConversationId}/messages`, {
+          method: 'DELETE',
+        });
+
         const messagesToSave = messages.map((msg) => ({
           id: msg.id,
           type: msg.type,

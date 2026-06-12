@@ -39,7 +39,7 @@ export const LLM_PROVIDERS: Record<LLMProvider, { name: string; baseUrl: string;
   'sensenova-flash': {
     name: 'SenseNova 6.7 Flash Lite',
     baseUrl: 'https://token.sensenova.cn/v1',
-    models: ['sensenova-6.7-flash-lite'],
+    models: ['sensenova-6.7-flash-lite','deepseek-v4-flash'],
   },
   other: {
     name: '其他（自定义）',

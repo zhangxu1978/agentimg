@@ -410,6 +410,38 @@ app.post('/api/conversations/:id/messages/batch', (req: Request, res: Response) 
 });
 
 /**
+ * DELETE /api/conversations/:id/messages
+ *
+ * 删除对话的所有消息
+ */
+app.delete('/api/conversations/:id/messages', (req: Request, res: Response) => {
+  try {
+    const id = req.params.id as string;
+
+    const conversation = conversationService.getConversationById(id);
+    if (!conversation) {
+      return res.status(404).json({
+        success: false,
+        error: '对话不存在',
+      });
+    }
+
+    conversationService.clearMessages(id);
+
+    res.json({
+      success: true,
+      message: '消息已清空',
+    });
+  } catch (error) {
+    console.error('清空消息失败:', error);
+    res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : '未知错误',
+    });
+  }
+});
+
+/**
  * DELETE /api/conversations/:id/messages/:messageId
  *
  * 删除消息

@@ -191,7 +191,8 @@ export class LLMAgent {
 
         // 验证决策（仅在 Agent 自主选择时验证）
         if (forcedModelId === 'auto') {
-          validateDecision(decision, referenceImageUrls);
+          const generatedUrls = results.map(r => r.url);
+          validateDecision(decision, referenceImageUrls, generatedUrls);
         }
 
         // 执行工具

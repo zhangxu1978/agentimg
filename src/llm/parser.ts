@@ -141,9 +141,16 @@ export function parseAgentDecision(content: string): AgentDecision {
  *
  * @param decision Agent 决策
  * @param referenceImageUrls 用户上传的参考图 URL
+ * @param generatedImageUrls 工具生成的图片 URL（多轮对话中使用）
  */
-export function validateDecision(decision: AgentDecision, referenceImageUrls?: string[]): void {
+export function validateDecision(decision: AgentDecision, referenceImageUrls?: string[], generatedImageUrls?: string[]): void {
   const { tool, parameters } = decision;
+
+  // 合并用户上传的参考图和工具生成的图片
+  const allValidUrls = [
+    ...(referenceImageUrls || []),
+    ...(generatedImageUrls || []),
+  ];
 
   // 如果用户上传了参考图，必须在决策中使用
   if (referenceImageUrls && referenceImageUrls.length > 0) {
@@ -161,14 +168,15 @@ export function validateDecision(decision: AgentDecision, referenceImageUrls?: s
 
   // 检查工具是否需要参考图
   if (tool === 'agnes_image_2_0_flash' || tool === 'agnes_image_2_1_flash') {
-    // 如果参数中有 referenceImageUrl 或 referenceImageUrls，检查是否有对应的参考图
-    if (parameters.referenceImageUrl && !referenceImageUrls?.includes(parameters.referenceImageUrl)) {
-      throw new Error('参数中的 referenceImageUrl 不在用户上传的参考图中');
+    // 如果参数中有 referenceImageUrl，检查是否在有效URL列表中
+    if (parameters.referenceImageUrl && !allValidUrls.includes(parameters.referenceImageUrl)) {
+      throw new Error('参数中的 referenceImageUrl 不在用户上传的参考图或工具生成的图片中');
     }
+    // 如果参数中有 referenceImageUrls，检查每个URL是否在有效URL列表中
     if (parameters.referenceImageUrls) {
       for (const url of parameters.referenceImageUrls) {
-        if (!referenceImageUrls?.includes(url)) {
-          throw new Error('参数中的 referenceImageUrls 不在用户上传的参考图中');
+        if (!allValidUrls.includes(url)) {
+          throw new Error('参数中的 referenceImageUrls 不在用户上传的参考图或工具生成的图片中');
         }
       }
     }
