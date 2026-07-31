@@ -4,6 +4,7 @@ import { modelRegistry } from '../models/registry';
 import { agnesImage21FlashTool } from '../models/agnes-image-21-flash';
 import { agnesImage20FlashTool } from '../models/agnes-image-20-flash';
 import { senseNovaU1FastTool } from '../models/sensenova-u1-fast';
+import { minimaxImage01Tool } from '../models/minimax-image-01';
 import { generateConversationTitle } from '../utils';
 
 import type { LLMConfig, LLMProvider } from '../config/llm';
@@ -112,13 +113,14 @@ export const themeConfigs: Record<ThemeType, ThemeConfig> = {
 };
 
 // 注册所有模型
+modelRegistry.register(minimaxImage01Tool);
 modelRegistry.register(agnesImage21FlashTool);
 modelRegistry.register(agnesImage20FlashTool);
 modelRegistry.register(senseNovaU1FastTool);
 
 
 /** 默认选中的模型 */
-const DEFAULT_MODEL_ID = 'agnes-image-2.1-flash';
+const DEFAULT_MODEL_ID = 'minimax-image-01';
 
 /** 默认主题 */
 const DEFAULT_THEME: ThemeType = 'light';
@@ -135,6 +137,8 @@ interface ChatState {
   agnesApiKey: string;
   /** SenseNova API Key */
   sensenovaApiKey: string;
+  /** MiniMax API Key */
+  minimaxApiKey: string;
   /** LLM API Key */
   llmApiKey: string;
   /** LLM 提供商 */
@@ -169,6 +173,8 @@ interface ChatState {
   setAgnesApiKey: (key: string) => void;
   /** 设置 SenseNova API Key */
   setSenseNovaApiKey: (key: string) => void;
+  /** 设置 MiniMax API Key */
+  setMinimaxApiKey: (key: string) => void;
   /** 设置 LLM API Key */
   setLLMApiKey: (key: string) => void;
   /** 设置 LLM 提供商 */
@@ -214,6 +220,14 @@ function initSenseNovaApiKey(): string {
   const stored = localStorage.getItem('sensenova_api_key');
   if (stored) return stored;
   const envKey = import.meta.env.VITE_SENSENOVA_API_KEY || '';
+  return envKey;
+}
+
+/** 初始化 MiniMax API Key */
+function initMinimaxApiKey(): string {
+  const stored = localStorage.getItem('minimax_api_key');
+  if (stored) return stored;
+  const envKey = import.meta.env.VITE_MINIMAX_API_KEY || '';
   return envKey;
 }
 
@@ -277,7 +291,7 @@ function getThemeConfig(theme: ThemeType): ThemeConfig {
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   type: 'agent-text',
-  content: '欢迎使用 AI 图像工坊！🎨\n\n请描述您想要生成的图片，例如：\n• 帮我生成一只柴犬在樱花树下的图\n• 画一个赛博朋克风格的城市\n• 来一张 16:9 的日落风景图\n\n您还可以说"重新生成"来重试，或"换模型"来切换模型。\n\n💡 上传参考图可进入图生图模式，基于参考图生成新图！',
+  content: '欢迎使用 AI 图像工坊！🎨\n\n请描述您想要生成的图片，例如：\n• 帮我生成一只柴犬在樱花树下的图\n• 画一个赛博朋克风格的城市\n• 来一张 16:9 的日落风景图\n\n您还可以说"重新生成"来重试，或"换模型"来切换模型。\n\n💡 默认使用 MiniMax Image 01 模型，上传参考图可进入图生图模式（人像参考）！',
   timestamp: Date.now(),
 };
 
@@ -287,6 +301,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   isGenerating: false,
   agnesApiKey: initAgnesApiKey(),
   sensenovaApiKey: initSenseNovaApiKey(),
+  minimaxApiKey: initMinimaxApiKey(),
   llmApiKey: initLLMApiKey(),
   llmProvider: initLLMProvider(),
   llmConfig: initLLMConfig(),
@@ -332,6 +347,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       sensenovaApiKey: key,
       llmConfig: state.llmProvider === 'sensenova-flash' ? { ...state.llmConfig, apiKey: key } : state.llmConfig,
     }));
+  },
+
+  setMinimaxApiKey: (key: string) => {
+    localStorage.setItem('minimax_api_key', key);
+    set({ minimaxApiKey: key });
   },
 
   setLLMApiKey: (key: string) => {

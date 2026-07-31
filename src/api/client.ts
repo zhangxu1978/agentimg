@@ -94,6 +94,9 @@ export const agnesApiClient = createApiClient('agnes-image-2.0-flash');
 /** SenseNova API 客户端（用于 sensenova-u1-fast） */
 export const sensenovaApiClient = createApiClient('sensenova-u1-fast');
 
+/** MiniMax API 客户端（用于 minimax-image-01） */
+export const minimaxApiClient = createApiClient('minimax-image-01');
+
 /** 根据模型 ID 获取对应的 API 客户端 */
 export function getApiClientByModelId(modelId: string) {
   const config = getModelConfig(modelId);
@@ -106,6 +109,8 @@ export function getApiClientByModelId(modelId: string) {
     return agnesApiClient;
   } else if (config.provider === 'SenseNova') {
     return sensenovaApiClient;
+  } else if (config.provider === 'MiniMax') {
+    return minimaxApiClient;
   }
 
   // 如果是新的服务商，动态创建客户端

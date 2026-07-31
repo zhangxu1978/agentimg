@@ -113,6 +113,7 @@ export function SettingsPanel(): React.ReactElement {
           <Box sx={{ mt: 2 }}>
             <Typography variant="caption" sx={{ color: themeConfig.textSecondary, fontSize: '0.65rem', lineHeight: 1.5, display: 'block' }}>
               💡 LLM API Key 用于理解您的需求并选择合适的生图模型<br />
+              💡 MiniMax API Key 用于调用 MiniMax Image 01（默认推荐）<br />
               💡 Agnes API Key 用于调用 Agnes 系列模型<br />
               💡 SenseNova API Key 用于调用 SenseNova 系列模型<br />
               💡 上传参考图可进入图生图或多图合成模式

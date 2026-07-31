@@ -12,14 +12,17 @@ export function ApiKeyInput(): React.ReactElement {
     llmApiKey,
     agnesApiKey,
     sensenovaApiKey,
+    minimaxApiKey,
     setLLMApiKey,
     setAgnesApiKey,
     setSenseNovaApiKey,
+    setMinimaxApiKey,
   } = useChatStore();
 
   const [llmKeyInput, setLLMKeyInput] = useState(llmApiKey);
   const [agnesKeyInput, setAgnesKeyInput] = useState(agnesApiKey);
   const [sensenovaKeyInput, setSensenovaKeyInput] = useState(sensenovaApiKey);
+  const [minimaxKeyInput, setMinimaxKeyInput] = useState(minimaxApiKey);
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -28,13 +31,15 @@ export function ApiKeyInput(): React.ReactElement {
     setLLMKeyInput(llmApiKey);
     setAgnesKeyInput(agnesApiKey);
     setSensenovaKeyInput(sensenovaApiKey);
-  }, [llmApiKey, agnesApiKey, sensenovaApiKey]);
+    setMinimaxKeyInput(minimaxApiKey);
+  }, [llmApiKey, agnesApiKey, sensenovaApiKey, minimaxApiKey]);
 
   /** 保存所有 Key */
   const handleSave = () => {
     setLLMApiKey(llmKeyInput.trim());
     setAgnesApiKey(agnesKeyInput.trim());
     setSenseNovaApiKey(sensenovaKeyInput.trim());
+    setMinimaxApiKey(minimaxKeyInput.trim());
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -43,6 +48,7 @@ export function ApiKeyInput(): React.ReactElement {
   const hasLLMKey = !!llmApiKey;
   const hasAgnesKey = !!agnesApiKey;
   const hasSensenovaKey = !!sensenovaApiKey;
+  const hasMinimaxKey = !!minimaxApiKey;
 
   return (
     <Box>
@@ -146,6 +152,38 @@ export function ApiKeyInput(): React.ReactElement {
         }}
       />
 
+      {/* MiniMax API Key */}
+      <TextField
+        fullWidth
+        size="small"
+        type={showKey ? 'text' : 'password'}
+        placeholder="MiniMax API Key（推荐）"
+        value={minimaxKeyInput}
+        onChange={(e) => setMinimaxKeyInput(e.target.value)}
+        sx={{
+          mb: 1,
+          '& .MuiOutlinedInput-root': {
+            bgcolor: 'rgba(255,255,255,0.04)',
+            borderRadius: 1.5,
+            color: '#e2e8f0',
+            fontSize: '0.8rem',
+            '& fieldset': {
+              borderColor: 'rgba(255,255,255,0.1)',
+            },
+            '&:hover fieldset': {
+              borderColor: 'rgba(249,115,22,0.4)',
+            },
+            '&.Mui-focused fieldset': {
+              borderColor: '#f97316',
+            },
+          },
+          '& .MuiInputBase-input::placeholder': {
+            color: '#475569',
+            opacity: 1,
+          },
+        }}
+      />
+
       {/* 显示/隐藏按钮 */}
       <IconButton
         size="small"
@@ -203,6 +241,11 @@ export function ApiKeyInput(): React.ReactElement {
         {hasSensenovaKey && (
           <Typography variant="caption" sx={{ color: '#60a5fa', display: 'block', fontSize: '0.7rem' }}>
             ✓ SenseNova API Key 已配置
+          </Typography>
+        )}
+        {hasMinimaxKey && (
+          <Typography variant="caption" sx={{ color: '#fb923c', display: 'block', fontSize: '0.7rem' }}>
+            ✓ MiniMax API Key 已配置（默认模型）
           </Typography>
         )}
       </Box>

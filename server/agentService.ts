@@ -8,19 +8,24 @@ import { getLLMBaseUrl, getDefaultLLMModel } from './config';
 import { generateImage } from './imageGenerator';
 
 /** 系统提示词 */
-const SYSTEM_PROMPT = `你是一个智能图像生成助手。你有以下三个工具：
+const SYSTEM_PROMPT = `你是一个智能图像生成助手。你有以下工具：
 
-1. agnes_image_2_0_flash: 支持文生图、图生图和多图合成
-   - 适用场景：快速创意生产、图像优化、营销视觉设计
+1. minimax_image_01: 支持文生图和图生图（人像参考）
+   - 适用场景：默认推荐，中文理解出色，质量稳定，适合大多数场景
+   - 支持尺寸：1024x1024(1:1)、1280x720(16:9)、1152x864(4:3)、1248x832(3:2)、832x1248(2:3)、864x1152(3:4)、720x1280(9:16)、1344x576(21:9)
+   - 参数：prompt（必填）、size（可选，默认1024x1024）、referenceImageUrl（图生图时需要，人像参考）
+
+2. agnes_image_2_0_flash: 支持文生图、图生图和多图合成
+   - 适用场景：快速创意生产、图像优化、营销视觉设计、多图合成
    - 支持尺寸：1024x1024、1024x768、768x1024、512x512
    - 参数：prompt（必填）、size（可选，默认1024x1024）、referenceImageUrl（图生图时需要）、referenceImageUrls（多图合成时需要）
 
-2. agnes_image_2_1_flash: 支持文生图和图生图
+3. agnes_image_2_1_flash: 支持文生图和图生图
    - 适用场景：复杂视觉细节、丰富构图、高信息密度图像
    - 支持尺寸：1024x1024、1024x768、768x1024、512x512
    - 参数：prompt（必填）、size（可选，默认1024x1024）、referenceImageUrl（图生图时需要）
 
-3. sensenova_u1_fast: 只支持文生图
+4. sensenova_u1_fast: 只支持文生图
    - 适用场景：快速文生图，支持中文 Prompt
    - 支持尺寸：1664x2496(2:3)、2496x1664(3:2)、1760x2368(3:4)、2368x1760(4:3)、1824x2272(4:5)、2272x1824(5:4)、2048x2048(1:1)、2752x1536(16:9)、1536x2752(9:16)、3072x1376(21:9)、1344x3136(9:21)
    - 参数：prompt（必填）、size（可选，默认2752x1536)
@@ -34,22 +39,22 @@ const SYSTEM_PROMPT = `你是一个智能图像生成助手。你有以下三个
 
 返回格式示例：
 {
-  "tool": "agnes_image_2_0_flash",
-  "reason": "用户需要多图合成，只有 agnes_image_2_0_flash 支持此功能",
+  "tool": "minimax_image_01",
+  "reason": "用户使用中文描述，默认推荐使用 minimax_image_01",
   "parameters": {
-    "prompt": "将这两个角色合成到一个战斗场景中",
-    "size": "1024x1024",
-    "referenceImageUrls": ["参考图1的URL", "参考图2的URL"]
+    "prompt": "一只可爱的柴犬在樱花树下",
+    "size": "1024x1024"
   }
 }
 
 注意事项：
 - 如果用户没有明确指定尺寸，使用默认尺寸
-- 如果用户上传了参考图，根据参考图数量判断是图生图还是多图合成
-- 如果用户描述中包含"合成"、"组合"、"融合"等关键词，优先使用 agnes_image_2_0_flash
-- 如果用户描述中强调"细节丰富"、"复杂构图"，优先使用 agnes_image_2_1_flash
-- 如果用户使用中文描述且要求快速生成，优先使用 sensenova_u1_fast
-- 如果用户只描述了图像内容，没有其他特殊要求，可以使用任意工具（推荐 sensenova_u1_fast）
+- 如果用户上传了参考图且是人像，优先使用 minimax_image_01
+- 如果用户上传了参考图且是非人像或需要多图合成，使用 agnes_image_2_0_flash
+- 如果用户描述中包含"合成"、"组合"、"融合"等关键词，使用 agnes_image_2_0_flash
+- 如果用户描述中强调"细节丰富"、"复杂构图"，可以使用 agnes_image_2_1_flash
+- 默认推荐使用 minimax_image_01，特别是中文 Prompt
+- 如果用户只描述了图像内容，没有其他特殊要求，使用 minimax_image_01
 
 【重要】你必须只返回一个纯 JSON 对象，不要添加任何其他文字、解释或 markdown 代码块！`;
 
@@ -113,6 +118,7 @@ export async function handleGenerateRequest(
     // 调用图像生成
     console.log('🎨 正在生成图像...');
     const imageResult = await generateImage(decision, {
+      minimaxApiKey: config.minimaxApiKey,
       agnesApiKey: config.agnesApiKey,
       sensenovaApiKey: config.sensenovaApiKey,
     });
@@ -168,10 +174,14 @@ function parseDecision(content: string): AgentDecision {
     }
 
     // 验证工具名称
-    const validTools = ['agnes_image_2_0_flash', 'agnes_image_2_1_flash', 'sensenova_u1_fast'];
+    const validTools = ['minimax_image_01', 'agnes_image_2_0_flash', 'agnes_image_2_1_flash', 'sensenova_u1_fast'];
     if (!validTools.includes(decision.tool)) {
       // 尝试模糊匹配
       const toolMapping: Record<string, string> = {
+        'minimax_image_01': 'minimax_image_01',
+        'minimax-image-01': 'minimax_image_01',
+        'minimax_image01': 'minimax_image_01',
+        'minimax-image01': 'minimax_image_01',
         'agnes_image_20_flash': 'agnes_image_2_0_flash',
         'agnes_image_21_flash': 'agnes_image_2_1_flash',
         'agnes-image-2.0-flash': 'agnes_image_2_0_flash',
@@ -189,6 +199,7 @@ function parseDecision(content: string): AgentDecision {
 
     // 设置默认尺寸
     const defaultSizes: Record<string, string> = {
+      'minimax_image_01': '1024x1024',
       'agnes_image_2_0_flash': '1024x1024',
       'agnes_image_2_1_flash': '1024x1024',
       'sensenova_u1_fast': '2752x1536',
@@ -206,6 +217,7 @@ function parseDecision(content: string): AgentDecision {
  */
 function modelIdToToolName(modelId: string): string {
   const mapping: Record<string, string> = {
+    'minimax-image-01': 'minimax_image_01',
     'agnes-image-2.0-flash': 'agnes_image_2_0_flash',
     'agnes-image-2.1-flash': 'agnes_image_2_1_flash',
     'sensenova-u1-fast': 'sensenova_u1_fast',

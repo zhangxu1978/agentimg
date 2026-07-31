@@ -16,6 +16,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path: string) => path.replace(/^\/api\/sensenova/, ''),
       },
+      '/api/minimax': {
+        target: 'https://api.minimaxi.com',
+        changeOrigin: true,
+        rewrite: (path: string) => path.replace(/^\/api\/minimax/, ''),
+      },
     },
   },
 });

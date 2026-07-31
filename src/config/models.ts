@@ -38,6 +38,29 @@ export interface ModelConfig {
 /** 所有模型配置 */
 export const MODEL_CONFIGS: ModelConfig[] = [
   {
+    id: 'minimax-image-01',
+    name: 'MiniMax Image 01',
+    description: '支持文生图和图生图（人像参考），质量稳定，中文理解出色，默认推荐使用',
+    provider: 'MiniMax',
+    apiEndpoint: '/api/minimax',
+    apiKeyEnvKey: 'VITE_MINIMAX_API_KEY',
+    apiKeyStorageKey: 'minimax_api_key',
+    supportedFeatures: ['text-to-image', 'image-to-image'],
+    supportedSizes: [
+      '1024x1024',
+      '1280x720',
+      '1152x864',
+      '1248x832',
+      '832x1248',
+      '864x1152',
+      '720x1280',
+      '1344x576',
+    ],
+    defaultSize: '1024x1024',
+    color: '#f97316',
+    pricing: '按实际计费',
+  },
+  {
     id: 'agnes-image-2.0-flash',
     name: 'Agnes Image 2.0 Flash',
     description: '支持文生图、图生图和多图合成，适合快速创意生产、图像优化和营销视觉设计',

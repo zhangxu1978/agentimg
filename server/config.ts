@@ -15,6 +15,8 @@ export interface AgentConfig {
   agnesApiKey?: string;
   /** SenseNova API Key */
   sensenovaApiKey?: string;
+  /** MiniMax API Key */
+  minimaxApiKey?: string;
 }
 
 /** 默认配置 */
@@ -25,6 +27,7 @@ export const DEFAULT_CONFIG: AgentConfig = {
   llmModel: process.env.LLM_MODEL || 'deepseek-chat',
   agnesApiKey: process.env.AGNES_API_KEY || '',
   sensenovaApiKey: process.env.SENSENOVA_API_KEY || '',
+  minimaxApiKey: process.env.MINIMAX_API_KEY || '',
 };
 
 /** 获取 LLM Base URL */

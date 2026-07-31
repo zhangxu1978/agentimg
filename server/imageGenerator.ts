@@ -19,6 +19,17 @@ interface GenerateResult {
   url: string;
 }
 
+const SIZE_TO_ASPECT_RATIO: Record<string, string> = {
+  '1024x1024': '1:1',
+  '1280x720': '16:9',
+  '1152x864': '4:3',
+  '1248x832': '3:2',
+  '832x1248': '2:3',
+  '864x1152': '3:4',
+  '720x1280': '9:16',
+  '1344x576': '21:9',
+};
+
 /**
  * 生成图像
  */
@@ -27,11 +38,14 @@ export async function generateImage(
   config: {
     agnesApiKey?: string;
     sensenovaApiKey?: string;
+    minimaxApiKey?: string;
   }
 ): Promise<GenerateResult> {
   const { tool, parameters } = decision;
 
   switch (tool) {
+    case 'minimax_image_01':
+      return generateMinimaxImage(parameters, config.minimaxApiKey);
     case 'agnes_image_2_0_flash':
       return generateAgnesImage20(parameters, config.agnesApiKey);
     case 'agnes_image_2_1_flash':
@@ -207,6 +221,62 @@ async function generateSensenovaImage(
 
   if (!imageUrl) {
     throw new Error('SenseNova 返回的图像 URL 为空');
+  }
+
+  return { url: imageUrl };
+}
+
+/**
+ * MiniMax Image 01 图像生成（支持文生图和图生图）
+ */
+async function generateMinimaxImage(
+  params: AgentDecision['parameters'],
+  apiKey?: string
+): Promise<GenerateResult> {
+  if (!apiKey) {
+    throw new Error('MiniMax API Key 未设置');
+  }
+
+  const baseUrl = 'https://api.minimaxi.com';
+  const size = params.size || '1024x1024';
+  const aspectRatio = SIZE_TO_ASPECT_RATIO[size] || '1:1';
+
+  const requestBody: any = {
+    model: 'image-01',
+    prompt: params.prompt,
+    aspect_ratio: aspectRatio,
+    response_format: 'url',
+    n: 1,
+  };
+
+  if (params.referenceImageUrl) {
+    requestBody.subject_reference = [
+      {
+        type: 'character',
+        image_file: params.referenceImageUrl,
+      },
+    ];
+  }
+
+  const response = await fetch(`${baseUrl}/v1/image_generation`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(requestBody),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(`MiniMax API 请求失败 (${response.status}): ${errorData?.base_resp?.status_msg || errorData?.message || response.statusText}`);
+  }
+
+  const data = await response.json();
+  const imageUrl = data.data?.image_urls?.[0];
+
+  if (!imageUrl) {
+    throw new Error('MiniMax 返回的图像 URL 为空');
   }
 
   return { url: imageUrl };

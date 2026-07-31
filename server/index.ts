@@ -74,6 +74,7 @@ app.post('/api/generate', async (req: Request, res: Response) => {
     const config = {
       llmApiKey: process.env.LLM_API_KEY || DEFAULT_CONFIG.llmApiKey,
       llmProvider: request.llmProvider || DEFAULT_CONFIG.llmProvider,
+      minimaxApiKey: process.env.MINIMAX_API_KEY || DEFAULT_CONFIG.minimaxApiKey,
       agnesApiKey: process.env.AGNES_API_KEY || DEFAULT_CONFIG.agnesApiKey,
       sensenovaApiKey: process.env.SENSENOVA_API_KEY || DEFAULT_CONFIG.sensenovaApiKey,
     };
@@ -130,6 +131,13 @@ app.get('/api/models', (_req: Request, res: Response) => {
   res.json({
     success: true,
     data: [
+      {
+        id: 'minimax-image-01',
+        name: 'MiniMax Image 01',
+        description: '支持文生图和图生图（人像参考），默认推荐，中文理解出色',
+        supportedModes: ['text-to-image', 'image-to-image'],
+        sizes: ['1024x1024', '1280x720', '1152x864', '1248x832', '832x1248', '864x1152', '720x1280', '1344x576'],
+      },
       {
         id: 'agnes-image-2.0-flash',
         name: 'Agnes Image 2.0 Flash',
